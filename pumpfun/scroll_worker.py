@@ -17,6 +17,7 @@ def init_campaigns():
  with server.conn() as c:
   c.execute('CREATE TABLE IF NOT EXISTS scroll_campaigns(id TEXT PRIMARY KEY,url TEXT UNIQUE,published_at TEXT,ends_at TEXT)')
 def add_campaign(url,hours,now=None):
+ if not server.CONFIG.get('x_scroll_enabled',False):raise ValueError('Pump-only workflow: X campaigns disabled')
  now=time.time() if now is None else now
  if not 0<hours<=24:raise ValueError('Duration must be between 0 and 24 hours')
  parsed=urlsplit(url)
@@ -29,6 +30,7 @@ def add_campaign(url,hours,now=None):
   c.execute('INSERT OR IGNORE INTO scroll_campaigns VALUES (?,?,?,?)',('manual-'+parsed.path.rsplit('/',1)[1],url,server.utc(now),server.utc(now+hours*3600)))
   return dict(c.execute('SELECT * FROM scroll_campaigns WHERE url=?',(url,)).fetchone())
 def active_campaigns(now):
+ if not server.CONFIG.get('x_scroll_enabled',False):return []
  init_campaigns()
  with server.conn() as c:
   rows=[dict(r) for r in c.execute("SELECT * FROM publications WHERE platform='x' ORDER BY published_at")]

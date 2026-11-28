@@ -1,0 +1,12 @@
+# Pump.fun workflow rules
+
+The owner changed this workflow on 29 November 2026:
+- Publish calls only on Pump.fun (Sinclair6969).
+- Do not create X tweets, quote tweets, replies or X promotion jobs for this workflow.
+- Do not enable like-scroll or MEGA engagement for Pump calls.
+- Keep Discord breakdowns and the private prospective ledger.
+- Keep previous publications as history; do not relabel them as Pump calls.
+- Trade from the same wallet linked to Pump. The established Jupiter execution route remains the candidate trading integration; a venue change requires clarification.
+- Authorized entry requirements: $2 each, at most $30 gross buys and 15 entries per Asia/Kolkata calendar day. Sells do not replenish the entry budget. Target is +10% price, not guaranteed net profit; no live stop or time exit has been authorized.
+- These requirements are not evidence that signing, execution, publishing, or provider-enforced limits are implemented. Verify each before enabling.
+- Never put credentials in source, logs, tool output or dashboard responses. Never handle wallet private keys or seed phrases. Turnkey service API credentials belong outside the repo.

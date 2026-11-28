@@ -132,9 +132,10 @@ def snapshot():
    if p['qty'] is None:p['net_pnl']=None;continue
    r=json.loads(p['rules']);exit_price=p['exit'] if p['exit'] is not None else p['mark']*(1-r['slippage_pct_per_side']/100)*(1-r['fee_pct_per_side']/100)
    p['net_pnl']=p['qty']*exit_price-p['cost']
-  return {'scroll_active':sum(0<=time.time()-datetime.fromisoformat(x['published_at']).timestamp()<18000 for x in c.execute("SELECT published_at FROM publications WHERE platform='x' AND url NOT IN (SELECT url FROM scroll_campaigns)"))+sum(datetime.fromisoformat(x['published_at']).timestamp()<=time.time()<datetime.fromisoformat(x['ends_at']).timestamp() for x in c.execute('SELECT * FROM scroll_campaigns')), 'notifications':{'configured':notify.SECRET.exists(),'counts':dict(c.execute('SELECT state,count(*) FROM notifications GROUP BY state'))},'meta':meta,'config':CONFIG,'sources':[dict(r) for r in c.execute('SELECT * FROM sources')],'signals':signals,'paper':paper,'publications':[dict(r) for r in c.execute('SELECT * FROM publications ORDER BY id DESC')],'baseline_count':c.execute("SELECT count(*) FROM signals WHERE status='baseline'").fetchone()[0]}
+  return {'scroll_active':(sum(0<=time.time()-datetime.fromisoformat(x['published_at']).timestamp()<18000 for x in c.execute("SELECT published_at FROM publications WHERE platform='x' AND url NOT IN (SELECT url FROM scroll_campaigns)"))+sum(datetime.fromisoformat(x['published_at']).timestamp()<=time.time()<datetime.fromisoformat(x['ends_at']).timestamp() for x in c.execute('SELECT * FROM scroll_campaigns'))) if CONFIG.get('x_scroll_enabled',False) else 0, 'notifications':{'configured':notify.SECRET.exists(),'counts':dict(c.execute('SELECT state,count(*) FROM notifications GROUP BY state'))},'meta':meta,'config':CONFIG,'sources':[dict(r) for r in c.execute('SELECT * FROM sources')],'signals':signals,'paper':paper,'publications':[dict(r) for r in c.execute('SELECT * FROM publications ORDER BY id DESC')],'baseline_count':c.execute("SELECT count(*) FROM signals WHERE status='baseline'").fetchone()[0]}
 def register_publication(signal_id,platform,url):
  if platform not in ('x','pump'):raise ValueError('Invalid platform')
+ if platform=='x' and not CONFIG.get('x_publishing_enabled',False):raise ValueError('Pump-only workflow: new X publications are disabled')
  pattern=r'https://x\.com/SinClair_0000/status/(\d+)' if platform=='x' else r'https://pump\.fun/(?:coin|post)/[^\s]+'
  if not re.fullmatch(pattern,url):raise ValueError('Expected own X status URL or public Pump post/coin URL')
  now=time.time()
@@ -147,7 +148,7 @@ def register_publication(signal_id,platform,url):
   # This is an operator attestation. Never marks an API send as complete by itself.
   c.execute('INSERT OR IGNORE INTO publications(signal_id,platform,url,published_at) VALUES (?,?,?,?)',(signal_id,platform,url,utc(now)))
   c.execute('INSERT OR IGNORE INTO paper(signal_id,published_at,status,rules) VALUES (?,?,?,?)',(signal_id,now,'waiting',json.dumps(CONFIG)))
-  notify.enqueue(c,'publication:'+platform+':'+url,'Publication recorded · '+platform,f"Source: {sig['source']}\nMint: {sig['mint']}\nURL: {url}\nPublication: {utc(now)}\nPaper ledger scheduled. Five-hour scroll window applies to X. Operator-attested publication.")
+  notify.enqueue(c,'publication:'+platform+':'+url,'Publication recorded · '+platform,f"Source: {sig['source']}\nMint: {sig['mint']}\nURL: {url}\nPublication: {utc(now)}\nPaper ledger scheduled. Pump-only workflow; X engagement disabled. Operator-attested publication.")
  return {'recorded':True,'verification':'operator-attested URL; actual posting is not performed by the dashboard'}
 def worker():
  while True:

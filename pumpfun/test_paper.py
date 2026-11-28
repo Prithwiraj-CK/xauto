@@ -5,8 +5,10 @@ sys.path.insert(0,str(Path(__file__).parent))
 import server as s
 class Paper(unittest.TestCase):
  def setUp(self):
+  self.original_config=s.CONFIG;s.CONFIG={**s.CONFIG,'x_scroll_enabled':True}
   self.t=tempfile.TemporaryDirectory();s.DB=Path(self.t.name)/'test.sqlite';s.init()
- def tearDown(self):self.t.cleanup()
+ def tearDown(self):
+  self.t.cleanup();s.CONFIG=self.original_config
  def row(self,c):return dict(c.execute('SELECT * FROM paper').fetchone())
  def test_costs_delay_and_adverse_gap(self):
   with s.conn() as c:
@@ -60,6 +62,16 @@ class Paper(unittest.TestCase):
     asyncio.run(sw.cycle())
     client.assert_not_called()
     self.assertEqual(json.loads((Path(folder)/'campaign.json').read_text())['status'],'blocked_proxy')
+ def test_pump_only_rejects_new_x_records_and_scroll(self):
+  import scroll_worker as sw
+  with s.conn() as c:
+   c.execute('INSERT INTO publications(signal_id,platform,url,published_at) VALUES (?,?,?,?)',('old','x','https://x.com/SinClair_0000/status/123',s.utc()))
+  s.CONFIG={**s.CONFIG,'x_publishing_enabled':False,'x_scroll_enabled':False}
+  with self.assertRaises(ValueError):s.register_publication('fixture','x','https://x.com/SinClair_0000/status/123')
+  with self.assertRaises(ValueError):sw.add_campaign('https://x.com/SinClair_0000/status/123',4)
+  self.assertEqual(sw.active_campaigns(time.time()),[])
+  self.assertEqual(s.snapshot()['scroll_active'],0)
+  with s.conn() as c:self.assertEqual(c.execute('SELECT count(*) FROM publications').fetchone()[0],1)
  def test_bankroll_capacity(self):
   with s.conn() as c:
    for i in range(11):

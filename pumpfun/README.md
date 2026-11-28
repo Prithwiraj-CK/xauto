@@ -1,6 +1,6 @@
 # Pump.fun Call Desk
 
-Private local dashboard, prospective paper ledger, public-call monitoring, Discord breakdowns, and five-hour promotion windows for recorded X posts.
+Private local dashboard, prospective paper ledger, public-call monitoring and Discord breakdowns. Owner rule from 29 November 2026: publish calls only on Pump.fun and trade from its linked wallet. X publishing, like-scroll and MEGA are disabled for this workflow. See AGENTS.md.
 
 ## Current capabilities
 
@@ -11,9 +11,9 @@ Private local dashboard, prospective paper ledger, public-call monitoring, Disco
 | Public shoutouts | Included in generated drafts |
 | Discord webhook outbox | Implemented; setup and research reports delivered and read back |
 | Paper simulation | $2 positions, 10% price target, costs and entry delay included |
-| Five-hour X scroll campaigns | Implemented; cutoff tested; no real multi-campaign cycle observed yet |
+| X publishing, scroll and MEGA | Disabled by the Pump-only rule; historical records retained |
 | Automatic X/Pump publication | Not implemented; publication URLs are operator-attested |
-| Live buys and sells | Disabled; no wallet signer connected |
+| Live buys and sells | Disabled; Turnkey API credentials authenticated as non-root, but wallet import/signing not configured |
 | Jupiter | One owner-signed ~$2 cCAT buy observed; Pump holding gate unlocked |
 
 The dashboard starts with no publications or paper trades. Earlier winners are baseline research, never presented as our own historical performance.
@@ -53,7 +53,7 @@ python3 pumpfun/server.py --record SOURCE_CALLOUT_ID pump 'https://pump.fun/coin
 
 These commands record an operator attestation; they do not publish or independently verify the post. X timestamps are decoded from the ID and must be within ten minutes. Pump time is the time of attestation. One paper position is created on the signal's first publication across either platform.
 
-## Five-hour scroll integration
+## Historical X scroll integration (disabled)
 
 Install the optional dependency:
 
@@ -69,7 +69,7 @@ python3 pumpfun/scroll_worker.py
 
 Run that command every five minutes using your local scheduler. `XAUTO_ROOT` can point at another configured xauto checkout. No active recorded X publication means no X/Telegram action. Do not run competing legacy Orbit promotion jobs against the same session.
 
-For an existing own post, register a window starting now without creating a paper trade:
+The following old command is retained for documentation; it now rejects registration while Pump-only mode is active:
 
 ```sh
 python3 pumpfun/scroll_worker.py --add 'https://x.com/SinClair_0000/status/TWEET_ID' --hours 4
@@ -100,3 +100,14 @@ python3 pumpfun/research/2026-11-28/build_report.py
 ```
 
 See [caller research](research/2026-11-28/research_notes.txt), [comparison CSV](research/2026-11-28/caller_comparison.csv), and [Jupiter feasibility](research/jupiter-2026-11-28/feasibility.txt). These are dated snapshots, not current recommendations.
+
+## Turnkey setup
+
+Service API credentials remain outside this repo at `~/.config/sinclair-call-desk/turnkey.env`, mode 600. They are not wallet private keys. Never put wallet keys or seeds in that file.
+
+```sh
+npm ci --prefix pumpfun/signing --ignore-scripts
+node pumpfun/signing/check.mjs
+```
+
+The checker performs read-only API calls, verifies the configured user and rejects root credentials. It prints only a sanitized status report. `init-import.mjs` requests an encrypted import challenge after the same identity check; it neither accepts nor submits wallet key material and currently fails with API permission code 7 until the owner grants import access. No server signer, buy/sell executor or automatic Pump publisher is implemented by these setup tools.
