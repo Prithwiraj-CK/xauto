@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Rotate verified X campaign links under one Telegram ten-new-link cadence."""
-import asyncio,fcntl,json,os,sys,time
+import argparse,asyncio,fcntl,json,os,re,sys,time
+from urllib.parse import urlsplit
+import urllib.request,urllib.error
 from datetime import datetime,timedelta
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
@@ -11,18 +13,53 @@ import run_daily
 orbit.ROOT=XAUTO_ROOT
 import server
 DATA=ROOT/'data'/'scroll'
+def init_campaigns():
+ with server.conn() as c:
+  c.execute('CREATE TABLE IF NOT EXISTS scroll_campaigns(id TEXT PRIMARY KEY,url TEXT UNIQUE,published_at TEXT,ends_at TEXT)')
+def add_campaign(url,hours,now=None):
+ now=time.time() if now is None else now
+ if not 0<hours<=24:raise ValueError('Duration must be between 0 and 24 hours')
+ parsed=urlsplit(url)
+ if parsed.scheme!='https' or parsed.netloc!='x.com' or not re.fullmatch(r'/SinClair_0000/status/[0-9]+',parsed.path):
+  raise ValueError('Expected an own Sinclair X post URL')
+ url='https://x.com'+parsed.path
+ init_campaigns()
+ with server.conn() as c:
+  # Re-running setup must not extend an already registered campaign.
+  c.execute('INSERT OR IGNORE INTO scroll_campaigns VALUES (?,?,?,?)',('manual-'+parsed.path.rsplit('/',1)[1],url,server.utc(now),server.utc(now+hours*3600)))
+  return dict(c.execute('SELECT * FROM scroll_campaigns WHERE url=?',(url,)).fetchone())
 def active_campaigns(now):
- with server.conn() as c:rows=[dict(r) for r in c.execute("SELECT * FROM publications WHERE platform='x' ORDER BY published_at")]
- return [r for r in rows if 0<=(now-datetime.fromisoformat(r['published_at']).timestamp())<5*3600]
+ init_campaigns()
+ with server.conn() as c:
+  rows=[dict(r) for r in c.execute("SELECT * FROM publications WHERE platform='x' ORDER BY published_at")]
+  manual=[dict(r) for r in c.execute('SELECT * FROM scroll_campaigns ORDER BY published_at')]
+ for r in rows:
+  r['ends_at']=server.utc(datetime.fromisoformat(r['published_at']).timestamp()+5*3600)
+ # Explicit campaigns override the default post-relative window, including expiry.
+ override={r['url'] for r in manual}
+ rows=[r for r in rows if r['url'] not in override]+manual
+ return [r for r in rows if datetime.fromisoformat(r['published_at']).timestamp()<=now<datetime.fromisoformat(r['ends_at']).timestamp()]
+def proxy_ready():
+ proxy=os.environ.get('X_BOT_PROXY')
+ if not proxy:return False
+ opener=urllib.request.build_opener(urllib.request.ProxyHandler({'http':proxy,'https':proxy}))
+ try:
+  with opener.open('https://x.com',timeout=20):return True
+ except urllib.error.HTTPError as exc:
+  return exc.code not in (402,407,429,500,502,503,504)
+ except (urllib.error.URLError,OSError):return False
 async def cycle():
  run_daily.load_env();now=time.time();rows=active_campaigns(now)
  if not rows:return
  statepath=DATA/'campaign.json'
  state=json.loads(statepath.read_text()) if statepath.exists() else {}
+ if not proxy_ready():
+  state['status']='blocked_proxy';state['checked_at']=server.utc();statepath.write_text(json.dumps(state));print('Scroll blocked: proxy health check failed; no X actions attempted',flush=True);return
+ state['status']='running';state['checked_at']=server.utc()
  pending=next((r for r in rows if r['url']==state.get('inflight')),None)
  selected=pending or rows[int(state.get('next_index',0))%len(rows)]
  state['inflight']=selected['url'];statepath.write_text(json.dumps(state))
- start=datetime.fromisoformat(selected['published_at']).astimezone(orbit.IST);end=start+timedelta(hours=5)
+ start=datetime.fromisoformat(selected['published_at']).astimezone(orbit.IST);end=datetime.fromisoformat(selected['ends_at']).astimezone(orbit.IST)
  campaign_dir=DATA/str(selected['id']);campaign_dir.mkdir(exist_ok=True)
  orbit.STATE=campaign_dir/'orbit_state.json';orbit.OUT=campaign_dir
  orbit.post_scroll_window=lambda when:(start,end,selected['url']) if start<=when<end else None
@@ -45,6 +82,9 @@ async def cycle():
  finally:await client.disconnect()
 def main():
  server.init();DATA.mkdir(exist_ok=True);(XAUTO_ROOT/'out').mkdir(exist_ok=True)
+ parser=argparse.ArgumentParser();parser.add_argument('--add');parser.add_argument('--hours',type=float,default=4);parser.add_argument('--list',action='store_true');args=parser.parse_args()
+ if args.add:print(json.dumps(add_campaign(args.add,args.hours)));return
+ if args.list:print(json.dumps(active_campaigns(time.time())));return
  with (DATA/'worker.lock').open('a') as lock:
   try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   except BlockingIOError:return

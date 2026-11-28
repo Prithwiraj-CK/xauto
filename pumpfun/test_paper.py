@@ -29,6 +29,37 @@ class Paper(unittest.TestCase):
    for i,age in enumerate([10,17999,18000,19000,-60]):
     c.execute('INSERT INTO publications(signal_id,platform,url,published_at) VALUES (?,?,?,?)',(str(i),'x','https://x.com/SinClair_0000/status/'+str(i),s.utc(now-age)))
   self.assertEqual(len(sw.active_campaigns(now)),2)
+ def test_manual_scroll_campaign_exact_cutoff_and_no_extension(self):
+  import scroll_worker as sw
+  url='https://x.com/SinClair_0000/status/123'
+  first=sw.add_campaign(url+'?s=20',4,100)
+  again=sw.add_campaign(url,4,200)
+  self.assertEqual(first,again)
+  self.assertEqual(len(sw.active_campaigns(100)),1)
+  self.assertEqual(len(sw.active_campaigns(14499)),1)
+  self.assertEqual(len(sw.active_campaigns(14500)),0)
+  self.assertEqual(sw.active_campaigns(99),[])
+  with s.conn() as c:
+   self.assertEqual(c.execute('SELECT count(*) FROM publications').fetchone()[0],0)
+   self.assertEqual(c.execute('SELECT count(*) FROM paper').fetchone()[0],0)
+ def test_manual_scroll_overrides_default_without_resurrection(self):
+  import scroll_worker as sw
+  url='https://x.com/SinClair_0000/status/123'
+  with s.conn() as c:
+   c.execute('INSERT INTO publications(signal_id,platform,url,published_at) VALUES (?,?,?,?)',('fixture','x',url,s.utc(100)))
+  sw.add_campaign(url,1,100)
+  self.assertEqual(len(sw.active_campaigns(200)),1)
+  self.assertEqual(sw.active_campaigns(3700),[])
+ def test_blocked_proxy_does_not_attempt_engagement(self):
+  import asyncio
+  import scroll_worker as sw
+  from unittest.mock import patch
+  sw.add_campaign('https://x.com/SinClair_0000/status/123',4)
+  with tempfile.TemporaryDirectory() as folder:
+   with patch.object(sw,'DATA',Path(folder)),patch.object(sw,'proxy_ready',return_value=False),patch.object(sw.run_daily,'load_env'),patch.object(sw.orbit,'TelegramClient') as client:
+    asyncio.run(sw.cycle())
+    client.assert_not_called()
+    self.assertEqual(json.loads((Path(folder)/'campaign.json').read_text())['status'],'blocked_proxy')
  def test_bankroll_capacity(self):
   with s.conn() as c:
    for i in range(11):

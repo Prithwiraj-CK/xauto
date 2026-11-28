@@ -69,6 +69,15 @@ python3 pumpfun/scroll_worker.py
 
 Run that command every five minutes using your local scheduler. `XAUTO_ROOT` can point at another configured xauto checkout. No active recorded X publication means no X/Telegram action. Do not run competing legacy Orbit promotion jobs against the same session.
 
+For an existing own post, register a window starting now without creating a paper trade:
+
+```sh
+python3 pumpfun/scroll_worker.py --add 'https://x.com/SinClair_0000/status/TWEET_ID' --hours 4
+python3 pumpfun/scroll_worker.py --list
+```
+
+The saved cutoff survives restarts. Repeating registration does not extend it. Explicit windows override the normal five-hour publication window. The worker checks proxy connectivity before X actions and waits without paid X calls while the proxy is unavailable; expiration still applies.
+
 Active tweets rotate through one group-wide cadence. The worker covers ten new member links after the latest share, likes/reacts, then shares one eligible tweet. Each tweet expires five hours after its own X publication. Candidate sets and uncertain external writes remain durable. The wrapper reuses the included `integrations/orbit.py` snapshot from the running bot; it does not install or enable MEGA jobs.
 
 ## Pump and Jupiter limitations
