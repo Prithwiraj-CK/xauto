@@ -1,0 +1,19 @@
+Jupiter feasibility, 28 Nov 2026
+
+Two quote-only requests were made to GET https://api.jup.ag/swap/v2/order with inputMint USDC, amount 2000000 (2 USDC), and no taker. No unsigned transaction was requested, no private key was accessed, and no transaction was signed or broadcast.
+
+Confidential Cat mint 6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump: quote returned, Metis route labels GoonFi V2 / Raydium CLMM / Pump.fun Amm.
+Evil Eh 30 mint DFKwjUFbbS3RZ3zFxoHkMgZVeLnrQLttgxhwbkdsidFD: quote returned, Metis route labels ZeroFi / Pump.fun Amm.
+
+This verifies quote availability for these two graduated tokens at query time. It does not establish execution, latency, new bonding-curve coin support, Pump holding eligibility, or profit.
+
+Jupiter's official Order & Execute documentation requires a signed transaction. A Jupiter API key does not authorize spending from the Pump wallet. An external signer must be explicitly connected to the wallet that Pump associates with the account. Another wallet's balance must not be assumed to count. Pump wallet/position recognition needs an actual owner-executed or supported externally signed test; no such test has run.
+
+Jupiter Trigger V2 minimum order size is 10 USD, per its Create Order documentation. The requested 2 USD trades need a watcher and a normal market swap at a 10 percent price target (not a resting 2 USD Trigger V2 order). Target is not a guaranteed fill or 10 percent net profit. A Trigger vault deposit also moves tokens out of the normal wallet, so eligibility must be checked before any such deposit.
+
+Required sequence: receive fresh source event; quote 2 USD buy; obtain authorized wallet signature through a supported connection; submit and confirm buy; confirm Pump recognizes at least 1 USD eligible balance; publish Pump and X; record real entry and publication; start five-hour scroll; quote and submit sell when requested price threshold is met; confirm fill; report actual costs/PnL to Discord. On unsupported route, missing signature, or unrecognized balance, stop that call with a reported reason. No new trade, deposit, wallet connection, or publication is enabled by this research.
+
+Sources:
+https://developers.jup.ag/docs/swap/order-and-execute
+https://developers.jup.ag/docs/trigger/create-order
+https://docs.pump.fun/scopes/

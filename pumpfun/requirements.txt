@@ -1,0 +1,2 @@
+# Optional: needed only for the Telegram scroll integration.
+telethon>=1.36,<2

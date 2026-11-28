@@ -1,0 +1,111 @@
+{
+  "paper_bankroll_usd": 1000,
+  "paper_size_usd": 2,
+  "entry_delay_seconds": 30,
+  "fee_pct_per_side": 1,
+  "slippage_pct_per_side": 1,
+  "take_profit_multiple": 1.1,
+  "stop_loss_multiple": 0.7,
+  "max_hold_hours": 24,
+  "source_poll_seconds": 60,
+  "max_new_call_age_seconds": 300,
+  "scroll_hours": 5,
+  "watchlist": [
+    {
+      "name": "cupsey",
+      "x_handle": "Cupseyy",
+      "wallet": "6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP",
+      "user_id": "fe663bab-febd-42a4-8342-1c666b75409f",
+      "profile": "https://pump.fun/profile/6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP",
+      "monthly_hit2": 95.77464788732394,
+      "monthly_n": 71,
+      "weekly_hit2": 92.5925925925926,
+      "weekly_n": 27
+    },
+    {
+      "name": "HarryPaulDavies",
+      "x_handle": "harrypauldavies",
+      "wallet": "DuARUpsEzdVbVpSnbGipLJvWxaXUCPLDJDjNov6Rc6s6",
+      "user_id": "8970edc4-32c9-4c94-9b04-469e626a1e1e",
+      "profile": "https://pump.fun/profile/DuARUpsEzdVbVpSnbGipLJvWxaXUCPLDJDjNov6Rc6s6",
+      "monthly_hit2": 80.91603053435115,
+      "monthly_n": 131,
+      "weekly_hit2": 79.48717948717949,
+      "weekly_n": 39
+    },
+    {
+      "name": "jackduvalcalls",
+      "x_handle": "jackduval",
+      "wallet": "BAr5csYtpWoNpwhUjixX7ZPHXkUciFZzjBp9uNxZXJPh",
+      "user_id": "cef4bed6-680b-491c-8089-1f3c6bfe763b",
+      "profile": "https://pump.fun/profile/BAr5csYtpWoNpwhUjixX7ZPHXkUciFZzjBp9uNxZXJPh",
+      "monthly_hit2": 83.6734693877551,
+      "monthly_n": 49,
+      "weekly_hit2": 82.35294117647058,
+      "weekly_n": 17
+    },
+    {
+      "name": "PoorGoat",
+      "x_handle": "PoorGoat_",
+      "wallet": "8k1sAmVUjzaZkxqexeYkCPphjcQobYugQeGmCyvKtHNG",
+      "user_id": "084dd8ed-340e-415a-97a9-88108fddfa19",
+      "profile": "https://pump.fun/profile/8k1sAmVUjzaZkxqexeYkCPphjcQobYugQeGmCyvKtHNG",
+      "monthly_hit2": 66.10169491525424,
+      "monthly_n": 118,
+      "weekly_hit2": 78.125,
+      "weekly_n": 32
+    },
+    {
+      "name": "thedetective",
+      "x_handle": "MemeRetire",
+      "wallet": "6qudAN2kV8mtCcYJxb5QQ6Vr15itdHHdeVbYm99NKMhy",
+      "user_id": "abee4f08-7304-4b8d-af21-e9c4fa375179",
+      "profile": "https://pump.fun/profile/6qudAN2kV8mtCcYJxb5QQ6Vr15itdHHdeVbYm99NKMhy",
+      "monthly_hit2": 67.64705882352942,
+      "monthly_n": 68,
+      "weekly_hit2": 91.30434782608695,
+      "weekly_n": 23
+    },
+    {
+      "name": "schoen",
+      "x_handle": "Schoen_xyz",
+      "wallet": "5hAgYC8TJCcEZV7LTXAzkTrm7YL29YXyQQJPCNrG84zM",
+      "user_id": "cd23adcb-133e-4614-9493-535dc5c3c85a",
+      "profile": "https://pump.fun/profile/5hAgYC8TJCcEZV7LTXAzkTrm7YL29YXyQQJPCNrG84zM",
+      "monthly_hit2": 74.71264367816092,
+      "monthly_n": 87,
+      "weekly_hit2": 70.96774193548387,
+      "weekly_n": 31
+    },
+    {
+      "name": "slingoor",
+      "x_handle": "slingoorio",
+      "wallet": "5YRgrP3mjGzrzirYYN5HAQH19cTYREYwGxW6XRJQUzij",
+      "user_id": "2aa1dd90-aa5b-459d-9945-7dc72ec5bd2a",
+      "profile": "https://pump.fun/profile/5YRgrP3mjGzrzirYYN5HAQH19cTYREYwGxW6XRJQUzij",
+      "monthly_hit2": 67.96116504854369,
+      "monthly_n": 309,
+      "weekly_hit2": 74.07407407407408,
+      "weekly_n": 81
+    }
+  ],
+  "pump_account": "Sinclair6969",
+  "x_account": "SinClair_0000",
+  "publishing_status": "Pending: Pump requires $1 holding per coin. Requested $2 buys and 10% TP are not executing.",
+  "monitor_coverage": "Public profile position-linked callouts only; may omit calls. No instant-delivery guarantee.",
+  "live_trade_plan": {
+    "size_usd": 2,
+    "take_profit_price_pct": 10,
+    "stop_loss_pct": null,
+    "enabled": false,
+    "status": "Jupiter $2 quote routes verified on two researched PumpSwap tokens. Wallet signer is not connected; Pump recognition of external purchases is unverified."
+  },
+  "execution_feasibility": {
+    "buy_quote_samples": 2,
+    "buy_execution_verified": false,
+    "pump_external_buy_eligibility_verified": false,
+    "signer_connected": false,
+    "trigger_v2_minimum_usd": 10,
+    "requested_exit_method": "Price watcher plus ordinary swap; not enabled."
+  }
+}

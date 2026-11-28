@@ -1,0 +1,908 @@
+{
+  "entries": [
+    {
+      "rank": 1,
+      "userId": "fe663bab-febd-42a4-8342-1c666b75409f",
+      "username": "cupsey",
+      "profileImageUrl": "https://pump.mypinata.cloud/ipfs/bafkreifiv64plfih4es675aarfgggdriwrdebsqsdccanh7k4kbgdosany",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1168903946989010944",
+      "twitterUrl": "https://x.com/i/user/1168903946989010944",
+      "wallets": [
+        "6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP"
+      ],
+      "walletAddress": "6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP",
+      "resolvedAvatarDecoration": "legendary",
+      "totalPaidUsdc": 89854.790376,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 2,
+      "userId": "e971fd33-a4ef-407a-aa21-0144302f4e3c",
+      "username": "chairman",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/e971fd33-a4ef-407a-aa21-0144302f4e3c/2222cf31-80f2-4d64-89de-0137a5157cf6",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1180963377406853121",
+      "twitterUrl": "https://x.com/i/user/1180963377406853121",
+      "wallets": [
+        "Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6"
+      ],
+      "walletAddress": "Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6",
+      "resolvedAvatarDecoration": "legendary",
+      "totalPaidUsdc": 70735.562779,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 3,
+      "userId": "8970edc4-32c9-4c94-9b04-469e626a1e1e",
+      "username": "HarryPaulDavies",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/8970edc4-32c9-4c94-9b04-469e626a1e1e/b71629c8-e08a-4f7b-a7b5-540f0225d1f1",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1521199226113384449",
+      "twitterUrl": "https://x.com/i/user/1521199226113384449",
+      "wallets": [
+        "DuARUpsEzdVbVpSnbGipLJvWxaXUCPLDJDjNov6Rc6s6"
+      ],
+      "walletAddress": "DuARUpsEzdVbVpSnbGipLJvWxaXUCPLDJDjNov6Rc6s6",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 68478.412681,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 4,
+      "userId": "749e9053-0c80-4683-9ad5-f35c738a15e8",
+      "username": "mickeymantled",
+      "profileImageUrl": "https://ipfs.io/ipfs/QmXwZmNW84SxU9XDfRwa71RjbNoBJUP3gHmVCLbKutpz1f",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1486935756249567232",
+      "twitterUrl": "https://x.com/i/user/1486935756249567232",
+      "wallets": [
+        "9z332Pxs4xaz7CdE4sYPEHu9a9qrxcUTkbvMXVo1q1Q8"
+      ],
+      "walletAddress": "9z332Pxs4xaz7CdE4sYPEHu9a9qrxcUTkbvMXVo1q1Q8",
+      "resolvedAvatarDecoration": "legendary",
+      "totalPaidUsdc": 57044.816769,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 5,
+      "userId": "084dd8ed-340e-415a-97a9-88108fddfa19",
+      "username": "PoorGoat",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/084dd8ed-340e-415a-97a9-88108fddfa19/7764d6d4-788b-4cc4-b64a-f68a08a9bbd4",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1962627293949632512",
+      "twitterUrl": "https://x.com/i/user/1962627293949632512",
+      "wallets": [
+        "8k1sAmVUjzaZkxqexeYkCPphjcQobYugQeGmCyvKtHNG"
+      ],
+      "walletAddress": "8k1sAmVUjzaZkxqexeYkCPphjcQobYugQeGmCyvKtHNG",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 49305.706505,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 6,
+      "userId": "8136b0ef-ed8d-4fbd-a2da-6b84400b9eaf",
+      "username": "ChainChomp131X",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/8136b0ef-ed8d-4fbd-a2da-6b84400b9eaf/d1768af0-97f4-4213-9ca1-6689c717775f",
+      "isVerified": false,
+      "verifiedBadgeVisible": true,
+      "twitterId": null,
+      "twitterUrl": null,
+      "wallets": [
+        "G6FQygAjc66s9ukaQrDBxZoo9aGTQu8vKyKkRedbLDJa"
+      ],
+      "walletAddress": "G6FQygAjc66s9ukaQrDBxZoo9aGTQu8vKyKkRedbLDJa",
+      "resolvedAvatarDecoration": "achievement:followers-100",
+      "totalPaidUsdc": 41155.678713,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 7,
+      "userId": "aa1343d8-a841-4eba-a720-de28a8a9851b",
+      "username": "Dior",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/aa1343d8-a841-4eba-a720-de28a8a9851b/8beb7c6d-c8a5-4136-a935-29f1b52e295d",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2728708501",
+      "twitterUrl": "https://x.com/i/user/2728708501",
+      "wallets": [
+        "87rRdssFiTJKY4MGARa4G5vQ31hmR7MxSmhzeaJ5AAxJ"
+      ],
+      "walletAddress": "87rRdssFiTJKY4MGARa4G5vQ31hmR7MxSmhzeaJ5AAxJ",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 33494.503516,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 8,
+      "userId": "93fb1d22-1720-4fee-9e69-d652d0f810b9",
+      "username": "DipWheeler",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/93fb1d22-1720-4fee-9e69-d652d0f810b9/7880b128-1893-4278-a4a6-ff3794cdc2bc",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1823828971773181953",
+      "twitterUrl": "https://x.com/i/user/1823828971773181953",
+      "wallets": [
+        "DULX3e6vt1ZpHq3AdCUBZLPZ1CrhApdNKcewMPxZQRXf"
+      ],
+      "walletAddress": "DULX3e6vt1ZpHq3AdCUBZLPZ1CrhApdNKcewMPxZQRXf",
+      "resolvedAvatarDecoration": null,
+      "totalPaidUsdc": 30824.265847,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 9,
+      "userId": "abee4f08-7304-4b8d-af21-e9c4fa375179",
+      "username": "thedetective",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/abee4f08-7304-4b8d-af21-e9c4fa375179/309a67a5-da0f-47b5-8079-017194def3d0",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1841927243712417792",
+      "twitterUrl": "https://x.com/i/user/1841927243712417792",
+      "wallets": [
+        "6qudAN2kV8mtCcYJxb5QQ6Vr15itdHHdeVbYm99NKMhy"
+      ],
+      "walletAddress": "6qudAN2kV8mtCcYJxb5QQ6Vr15itdHHdeVbYm99NKMhy",
+      "resolvedAvatarDecoration": "achievement:followers-100k",
+      "totalPaidUsdc": 30445.107264,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 10,
+      "userId": "cd23adcb-133e-4614-9493-535dc5c3c85a",
+      "username": "schoen",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/cd23adcb-133e-4614-9493-535dc5c3c85a/1ae41b80-d1a8-42d4-b5a0-bfbceee958f3",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1898389320773550080",
+      "twitterUrl": "https://x.com/i/user/1898389320773550080",
+      "wallets": [
+        "5hAgYC8TJCcEZV7LTXAzkTrm7YL29YXyQQJPCNrG84zM"
+      ],
+      "walletAddress": "5hAgYC8TJCcEZV7LTXAzkTrm7YL29YXyQQJPCNrG84zM",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 29773.414757,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 11,
+      "userId": "65880846-4c12-4238-99e2-eebe153796e2",
+      "username": "_fox09",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/65880846-4c12-4238-99e2-eebe153796e2/03a69e12-d66e-4151-a1f7-dc36859a174f",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1957515478936559617",
+      "twitterUrl": "https://x.com/i/user/1957515478936559617",
+      "wallets": [
+        "DAEdBmTPEKM6xkwfzC3d411QUe6coKpkND6UURa4CvHC"
+      ],
+      "walletAddress": "DAEdBmTPEKM6xkwfzC3d411QUe6coKpkND6UURa4CvHC",
+      "resolvedAvatarDecoration": "achievement:1000x-oracle",
+      "totalPaidUsdc": 25179.975816,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 12,
+      "userId": "ce21457e-42f9-4ff9-a724-ba36eba33d0b",
+      "username": "icedknife",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/ce21457e-42f9-4ff9-a724-ba36eba33d0b/8e2747c8-c142-4234-8ea7-87e9bbb6c2ce",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "618539620",
+      "twitterUrl": "https://x.com/i/user/618539620",
+      "wallets": [
+        "DrJ6SnDXkEsPeGdmSs93v5rwWumv5QMvAGSZjAyWSd5o"
+      ],
+      "walletAddress": "DrJ6SnDXkEsPeGdmSs93v5rwWumv5QMvAGSZjAyWSd5o",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 25095.036382,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 13,
+      "userId": "f345034e-684f-47b5-ab1f-7ba6c81464d3",
+      "username": "sapphy",
+      "profileImageUrl": "https://pump.mypinata.cloud/ipfs/bafkreiexwvpqvkuqvke7dtvbzmpnta4duodgtl33z5jo5gakydgxf2ha2y",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": null,
+      "twitterUrl": null,
+      "wallets": [
+        "B5TrL7PsRUwCTL5bVcueieht5QchTw4TWLQDKqEaxEzi"
+      ],
+      "walletAddress": "B5TrL7PsRUwCTL5bVcueieht5QchTw4TWLQDKqEaxEzi",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 24990.54746,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 14,
+      "userId": "9bb9795c-d6ac-4f2a-b16a-fb643576b33e",
+      "username": "frankielapenna",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/9bb9795c-d6ac-4f2a-b16a-fb643576b33e/6bf5368e67bccc003d4d777b0d99f828",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2340353462",
+      "twitterUrl": "https://x.com/i/user/2340353462",
+      "wallets": [
+        "Fsg6Lyiq6kAeYyvwZk7hwtQyyKukZ1KUGnSfrjd6YVwG"
+      ],
+      "walletAddress": "Fsg6Lyiq6kAeYyvwZk7hwtQyyKukZ1KUGnSfrjd6YVwG",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 24962.541046,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 15,
+      "userId": "517c0b82-cb40-467a-9e95-e67f350b028c",
+      "username": "cwuhn4",
+      "profileImageUrl": "https://pump.mypinata.cloud/ipfs/QmRUC4R3qrbLbHgdA8cLvN1Fpws1TtpoUUS2c41MUuebXg",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2057475339530432512",
+      "twitterUrl": "https://x.com/i/user/2057475339530432512",
+      "wallets": [
+        "CwUHN4zTn5wiEYoZjsP4FrDvAT9heDWewCTQjhgwhJqS"
+      ],
+      "walletAddress": "CwUHN4zTn5wiEYoZjsP4FrDvAT9heDWewCTQjhgwhJqS",
+      "resolvedAvatarDecoration": "achievement:first-place",
+      "totalPaidUsdc": 24510.782093,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 16,
+      "userId": "8acc3482-4179-44a1-9759-d347f53290ac",
+      "username": "ely",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/8acc3482-4179-44a1-9759-d347f53290ac/3c83d998-fb7e-4751-91a8-b8e5096ded6f",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1432387651974443009",
+      "twitterUrl": "https://x.com/i/user/1432387651974443009",
+      "wallets": [
+        "CE44oKS3wpUerx8afyeii56u5oQjBLZknzm4Q2CYHUz9"
+      ],
+      "walletAddress": "CE44oKS3wpUerx8afyeii56u5oQjBLZknzm4Q2CYHUz9",
+      "resolvedAvatarDecoration": "legendary",
+      "totalPaidUsdc": 24479.555039,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 17,
+      "userId": "a5199c62-2450-4615-8b4e-4330b05dc627",
+      "username": "miyamotox",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/a5199c62-2450-4615-8b4e-4330b05dc627/5565703a-7984-41bf-a486-b52698c37c89",
+      "isVerified": false,
+      "verifiedBadgeVisible": true,
+      "twitterId": null,
+      "twitterUrl": null,
+      "wallets": [
+        "pGhHsBinWYpTHvfKuvpcW4u2Ym9xBAHfzWcJhKTfEWQ"
+      ],
+      "walletAddress": "pGhHsBinWYpTHvfKuvpcW4u2Ym9xBAHfzWcJhKTfEWQ",
+      "resolvedAvatarDecoration": "achievement:volume-100k",
+      "totalPaidUsdc": 23037.909333,
+      "payoutCount": 5,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 18,
+      "userId": "60906ecb-8db1-4149-b8ba-7afa01dc5155",
+      "username": "PascaI",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/60906ecb-8db1-4149-b8ba-7afa01dc5155/b153e295-87fa-4e44-b47b-7f27749c6031",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2096587212720574467",
+      "twitterUrl": "https://x.com/i/user/2096587212720574467",
+      "wallets": [
+        "BLbAr8VL6akdTtjPPdRAwnSvBRegYjjRuuXQB494FdNW"
+      ],
+      "walletAddress": "BLbAr8VL6akdTtjPPdRAwnSvBRegYjjRuuXQB494FdNW",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 21302.827718,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 19,
+      "userId": "ad18117b-7a8b-4a4d-bd7e-daa4943bcd22",
+      "username": "bestcook",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/ad18117b-7a8b-4a4d-bd7e-daa4943bcd22/8d62e007-eae4-41e7-b52c-b30f3ca53a58",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": null,
+      "twitterUrl": null,
+      "wallets": [
+        "7g5CJ754NboeY6D44MDdGwQmVX4Fvu59Q47c9ZKLPMkE"
+      ],
+      "walletAddress": "7g5CJ754NboeY6D44MDdGwQmVX4Fvu59Q47c9ZKLPMkE",
+      "resolvedAvatarDecoration": "achievement:volume-100k",
+      "totalPaidUsdc": 19787.37741,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 20,
+      "userId": "cef4bed6-680b-491c-8089-1f3c6bfe763b",
+      "username": "jackduvalcalls",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/BAr5csYtpWoNpwhUjixX7ZPHXkUciFZzjBp9uNxZXJPh/6aa35bce-ed8c-43af-96cb-9570a848fc5a",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1592708747943497728",
+      "twitterUrl": "https://x.com/i/user/1592708747943497728",
+      "wallets": [
+        "BAr5csYtpWoNpwhUjixX7ZPHXkUciFZzjBp9uNxZXJPh"
+      ],
+      "walletAddress": "BAr5csYtpWoNpwhUjixX7ZPHXkUciFZzjBp9uNxZXJPh",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 19477.502355,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 21,
+      "userId": "33c574a3-da10-4f26-8182-cb06d7f684a1",
+      "username": "CORLEONE888",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/33c574a3-da10-4f26-8182-cb06d7f684a1/65ea2437-a44e-4bb9-a6b8-54a63afde30b",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1341841499571560448",
+      "twitterUrl": "https://x.com/i/user/1341841499571560448",
+      "wallets": [
+        "FniZYxox48b6FPfJC9XZVAdVT3fQ6dUiXzQ5ZBjUCyz6"
+      ],
+      "walletAddress": "FniZYxox48b6FPfJC9XZVAdVT3fQ6dUiXzQ5ZBjUCyz6",
+      "resolvedAvatarDecoration": "achievement:volume-100k",
+      "totalPaidUsdc": 17794.872455,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 22,
+      "userId": "0eb63fdd-0e25-4990-8d17-5016d3adfead",
+      "username": "collectible",
+      "profileImageUrl": "https://pump.mypinata.cloud/ipfs/bafybeicj7lblpx64p3su4oxjyugtkqu5guvhn5bkdvavogkpm54kudfmzi",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "756939677815312389",
+      "twitterUrl": "https://x.com/i/user/756939677815312389",
+      "wallets": [
+        "EnPjBjzy6zaufzpZ2m3Q8nPS3KpyiRxNLKtcSiMYwWCa"
+      ],
+      "walletAddress": "EnPjBjzy6zaufzpZ2m3Q8nPS3KpyiRxNLKtcSiMYwWCa",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 17454.733596,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 23,
+      "userId": "97880fb5-5a0e-4f10-ab26-970407c6595f",
+      "username": "babyansemdevv",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/CoSBdHyBnZA8uAeu3fJn1mByCK3qeX2q6mqUVTsagDDT/d1b075f9-b5ca-47a4-97f4-fc6950b8d522",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2060680615414927360",
+      "twitterUrl": "https://x.com/i/user/2060680615414927360",
+      "wallets": [
+        "CoSBdHyBnZA8uAeu3fJn1mByCK3qeX2q6mqUVTsagDDT"
+      ],
+      "walletAddress": "CoSBdHyBnZA8uAeu3fJn1mByCK3qeX2q6mqUVTsagDDT",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 15883.195273,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 24,
+      "userId": "db7d5902-a524-4f66-9e7d-293893988ae2",
+      "username": "gake",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/db7d5902-a524-4f66-9e7d-293893988ae2/c09d2aa1-4b2c-44ce-b570-1fd8f38cad6b",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "86647812",
+      "twitterUrl": "https://x.com/i/user/86647812",
+      "wallets": [
+        "C5FuhpiezHH6b1bR7eSF5fT4dNsEMzwNcEVvpKggXJq1"
+      ],
+      "walletAddress": "C5FuhpiezHH6b1bR7eSF5fT4dNsEMzwNcEVvpKggXJq1",
+      "resolvedAvatarDecoration": null,
+      "totalPaidUsdc": 15694.098996,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 25,
+      "userId": "f27b6c3a-a096-450a-ab68-ea0844fc9608",
+      "username": "trenchdigger",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/f27b6c3a-a096-450a-ab68-ea0844fc9608/311bd248-d621-4c55-ab67-e41a070019f9",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2463908515",
+      "twitterUrl": "https://x.com/i/user/2463908515",
+      "wallets": [
+        "BHTp82S8GYKWEwcQBuW5zme3GpcT1bkCcA7N4vyTuJL9"
+      ],
+      "walletAddress": "BHTp82S8GYKWEwcQBuW5zme3GpcT1bkCcA7N4vyTuJL9",
+      "resolvedAvatarDecoration": "legendary",
+      "totalPaidUsdc": 15555.528694,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 26,
+      "userId": "82ba7461-0d34-446e-9230-15ab674b0675",
+      "username": "Henrys0x",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/82ba7461-0d34-446e-9230-15ab674b0675/16698dcb-7408-4c19-91f2-9143a059a6a8",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1680778913037819904",
+      "twitterUrl": "https://x.com/i/user/1680778913037819904",
+      "wallets": [
+        "CuDe51GPh5qGsmYBJDxSsufhQQhA618uDbkaXFZ4pztL"
+      ],
+      "walletAddress": "CuDe51GPh5qGsmYBJDxSsufhQQhA618uDbkaXFZ4pztL",
+      "resolvedAvatarDecoration": "achievement:volume-10m",
+      "totalPaidUsdc": 15530.818446,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 27,
+      "userId": "d161f53f-e974-4a89-ae87-7bc449f78191",
+      "username": "RoaringKitty",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/d161f53f-e974-4a89-ae87-7bc449f78191/a635c43f-cc68-4f96-a018-55594796d197",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1576648308264779777",
+      "twitterUrl": "https://x.com/i/user/1576648308264779777",
+      "wallets": [
+        "HVaeUPbAwFhZnY8T3MrUzTWqpHiAbTU1NACmCQdJrqZp"
+      ],
+      "walletAddress": "HVaeUPbAwFhZnY8T3MrUzTWqpHiAbTU1NACmCQdJrqZp",
+      "resolvedAvatarDecoration": "achievement:views-1m",
+      "totalPaidUsdc": 15450.273504,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 28,
+      "userId": "33b4317c-3a2f-4027-be28-34fe8db86494",
+      "username": "Aurelius",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/33b4317c-3a2f-4027-be28-34fe8db86494/29feff3b-484e-4c04-b279-077efb6cabc9",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "768439868590555136",
+      "twitterUrl": "https://x.com/i/user/768439868590555136",
+      "wallets": [
+        "9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU"
+      ],
+      "walletAddress": "9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU",
+      "resolvedAvatarDecoration": "achievement:first-place",
+      "totalPaidUsdc": 15405.030981,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 29,
+      "userId": "e4671596-b627-4370-9a9b-cf522fc3993a",
+      "username": "thedefimetro",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/FGAjxQpdBL17A3FuzpWpR88LHAXGQp4zwxLX3WHfnLrt/4ff614f1-ffc7-4d55-9929-2d27cf19989d",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1361786257265860608",
+      "twitterUrl": "https://x.com/i/user/1361786257265860608",
+      "wallets": [
+        "FGAjxQpdBL17A3FuzpWpR88LHAXGQp4zwxLX3WHfnLrt"
+      ],
+      "walletAddress": "FGAjxQpdBL17A3FuzpWpR88LHAXGQp4zwxLX3WHfnLrt",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 15249.826263,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 30,
+      "userId": "a5b398ea-2673-4a55-b87a-da6515453d1d",
+      "username": "luzy",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/a5b398ea-2673-4a55-b87a-da6515453d1d/4868b768-9544-4bf4-b822-dff8bd615e82",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": null,
+      "twitterUrl": null,
+      "wallets": [
+        "6hXWZegpQB62W3CX7uD83svcFKFd6LVQKR6k4VMvyMiw"
+      ],
+      "walletAddress": "6hXWZegpQB62W3CX7uD83svcFKFd6LVQKR6k4VMvyMiw",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 15210.430486,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 31,
+      "userId": "c2eb8036-36e5-44f0-a98d-174db68e597f",
+      "username": "medonchain",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/c2eb8036-36e5-44f0-a98d-174db68e597f/bf3dd639-7f7d-4bf0-adad-f5f68f9423f7",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1794408462023057408",
+      "twitterUrl": "https://x.com/i/user/1794408462023057408",
+      "wallets": [
+        "3YHTBuBJo7viorZX78nGLXGEHUN6uJ4S7vF83CT1rCak"
+      ],
+      "walletAddress": "3YHTBuBJo7viorZX78nGLXGEHUN6uJ4S7vF83CT1rCak",
+      "resolvedAvatarDecoration": "achievement:followers-100",
+      "totalPaidUsdc": 14275.291098,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 32,
+      "userId": "faa86c6b-09ea-4a91-a3b5-443e0efc1b17",
+      "username": "laka",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/faa86c6b-09ea-4a91-a3b5-443e0efc1b17/9bdd25ca-7098-4950-bbc5-256b342899ae",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1951466407272529920",
+      "twitterUrl": "https://x.com/i/user/1951466407272529920",
+      "wallets": [
+        "2d6uKMFA6gxoCya6bmCQVKY3cJVJd4MPrzydAgCU8qab"
+      ],
+      "walletAddress": "2d6uKMFA6gxoCya6bmCQVKY3cJVJd4MPrzydAgCU8qab",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 14204.864641,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 33,
+      "userId": "0ebac7ae-638f-4a97-8a2e-e7ab6321f6fc",
+      "username": "boosteryting",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/0ebac7ae-638f-4a97-8a2e-e7ab6321f6fc/d22cd740-7272-4efc-82d9-2b63f8d93c2a",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1775195130355441664",
+      "twitterUrl": "https://x.com/i/user/1775195130355441664",
+      "wallets": [
+        "EVqxB3F6iUBeWsTpBFQqWwxpqUS8s4NrzgxBvQ2VRbTq"
+      ],
+      "walletAddress": "EVqxB3F6iUBeWsTpBFQqWwxpqUS8s4NrzgxBvQ2VRbTq",
+      "resolvedAvatarDecoration": "achievement:followers-100k",
+      "totalPaidUsdc": 14202.265771,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 34,
+      "userId": "1992bb31-0543-4773-9bbe-2649c4b64169",
+      "username": "panceramic",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/1992bb31-0543-4773-9bbe-2649c4b64169/ca8a3d17-39d0-4719-88bb-2ce36126ede4",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1542267961234247680",
+      "twitterUrl": "https://x.com/i/user/1542267961234247680",
+      "wallets": [
+        "EM3nHRn4Fsj6dPo1SjoudN1mqUBmHXwyZqaQoH3SHfkZ"
+      ],
+      "walletAddress": "EM3nHRn4Fsj6dPo1SjoudN1mqUBmHXwyZqaQoH3SHfkZ",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 14046.052629,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 35,
+      "userId": "5a2c4b71-6536-46c8-8239-3f0a88e5d4f7",
+      "username": "lonemikol",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/5a2c4b71-6536-46c8-8239-3f0a88e5d4f7/a9a4ba67-e279-458e-a6fa-992bf35be407",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1587223185644306436",
+      "twitterUrl": "https://x.com/i/user/1587223185644306436",
+      "wallets": [
+        "3wGnhVooZB3QVCJ9BEVtgo3ToPpMeJtmcMXN8wZjtqQF"
+      ],
+      "walletAddress": "3wGnhVooZB3QVCJ9BEVtgo3ToPpMeJtmcMXN8wZjtqQF",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 13846.076248,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 36,
+      "userId": "54aa923a-9f00-4913-8109-6b999b5c11e3",
+      "username": "gar0u",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/54aa923a-9f00-4913-8109-6b999b5c11e3/5d4531c8-c07a-400a-83bb-924aeea3a9dc",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1979928025715326976",
+      "twitterUrl": "https://x.com/i/user/1979928025715326976",
+      "wallets": [
+        "649ot18fccD6Mc9V4aHWTdoSVCuqAEtg9aWuxBA9cRoU"
+      ],
+      "walletAddress": "649ot18fccD6Mc9V4aHWTdoSVCuqAEtg9aWuxBA9cRoU",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 13512.659939,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 37,
+      "userId": "22c599d8-c8f1-47f1-a707-1e71ba29dd65",
+      "username": "notdecu",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/4vw54BmAogeRV3vPKWyFet5yf8DTLcREzdSzx4rw9Ud9/7165587a-c7e2-48ec-ad53-cf9d9e1bf4cd",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "3347158491",
+      "twitterUrl": "https://x.com/i/user/3347158491",
+      "wallets": [
+        "4vw54BmAogeRV3vPKWyFet5yf8DTLcREzdSzx4rw9Ud9"
+      ],
+      "walletAddress": "4vw54BmAogeRV3vPKWyFet5yf8DTLcREzdSzx4rw9Ud9",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 13185.342968,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 38,
+      "userId": "d74e93ef-cef8-467c-81d3-19ae7146d2ef",
+      "username": "undercoverwhale",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/d74e93ef-cef8-467c-81d3-19ae7146d2ef/719cbb6e-9b3d-4016-98fb-7552c470cf2a",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1537271364360359936",
+      "twitterUrl": "https://x.com/i/user/1537271364360359936",
+      "wallets": [
+        "79nMjs72wH4wDJXrHMK71UnfKPSaBmNHJ21kfh3KCDV3"
+      ],
+      "walletAddress": "79nMjs72wH4wDJXrHMK71UnfKPSaBmNHJ21kfh3KCDV3",
+      "resolvedAvatarDecoration": "achievement:views-1m",
+      "totalPaidUsdc": 13153.705891,
+      "payoutCount": 6,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 39,
+      "userId": "bf9041db-31a9-4d3c-9bfa-7b9e0cde1512",
+      "username": "_logjam",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/bf9041db-31a9-4d3c-9bfa-7b9e0cde1512/d01a89e4-1a4a-4e96-a9a1-8c6d67dcd2f6",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1866517291724120067",
+      "twitterUrl": "https://x.com/i/user/1866517291724120067",
+      "wallets": [
+        "AH39BneW9UeWxQysUcwogQrYFdPvJuRVZ5w4ccq9SKfL"
+      ],
+      "walletAddress": "AH39BneW9UeWxQysUcwogQrYFdPvJuRVZ5w4ccq9SKfL",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 12983.749761,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 40,
+      "userId": "c2020201-8c54-4fa6-94fe-2c19f6595408",
+      "username": "pumpfunchick",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/c2020201-8c54-4fa6-94fe-2c19f6595408/6d028967-b6fb-4f38-899f-a8dfac34e1c2",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1735471705613873152",
+      "twitterUrl": "https://x.com/i/user/1735471705613873152",
+      "wallets": [
+        "ELNEWNeMJVY1p6a14CJ4YczcMB69CTxkC9Srfyj5n1Ve"
+      ],
+      "walletAddress": "ELNEWNeMJVY1p6a14CJ4YczcMB69CTxkC9Srfyj5n1Ve",
+      "resolvedAvatarDecoration": "achievement:phoenix",
+      "totalPaidUsdc": 12693.882574,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 41,
+      "userId": "379becb2-f08c-4d22-802c-fd4408006499",
+      "username": "faceofsol",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/379becb2-f08c-4d22-802c-fd4408006499/73f294ed-2cb1-49f9-9784-adece786ec2d",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1858882749743964161",
+      "twitterUrl": "https://x.com/i/user/1858882749743964161",
+      "wallets": [
+        "9tH2zRYdS3X7PEcsPno3GST1EHe8GX8CSNih1pKpamAp"
+      ],
+      "walletAddress": "9tH2zRYdS3X7PEcsPno3GST1EHe8GX8CSNih1pKpamAp",
+      "resolvedAvatarDecoration": "achievement:1000x-oracle",
+      "totalPaidUsdc": 12462.097312,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 42,
+      "userId": "8510cf0c-853e-4934-a5dd-99ae677f2a8b",
+      "username": "axe",
+      "profileImageUrl": "https://pump.mypinata.cloud/ipfs/bafkreia5srcd6wentuht7enn7beh552h5xifs54axfp3v3fxmjqncrwjfq",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1398319504975970310",
+      "twitterUrl": "https://x.com/i/user/1398319504975970310",
+      "wallets": [
+        "5MztePcdvyzJr4Dd1Wj15scXEeddst1sMp759aNWf7gm"
+      ],
+      "walletAddress": "5MztePcdvyzJr4Dd1Wj15scXEeddst1sMp759aNWf7gm",
+      "resolvedAvatarDecoration": "achievement:multiple-10x",
+      "totalPaidUsdc": 12340.605444,
+      "payoutCount": 2,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 43,
+      "userId": "4b717498-9ddc-4c60-814b-9707bb5fc800",
+      "username": "zenwhalehealing",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/4b717498-9ddc-4c60-814b-9707bb5fc800/e4974620-25f1-487e-9895-ae3929da28dd",
+      "isVerified": false,
+      "verifiedBadgeVisible": true,
+      "twitterId": "1506166129370464256",
+      "twitterUrl": "https://x.com/i/user/1506166129370464256",
+      "wallets": [
+        "EGb1Pu4BPuiD2waijYwdophzLTAb1YtbS4XpufuaUXLR"
+      ],
+      "walletAddress": "EGb1Pu4BPuiD2waijYwdophzLTAb1YtbS4XpufuaUXLR",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 12248.063557,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 44,
+      "userId": "e206e720-4bcf-4fa2-afbd-4fd39d4aa0ff",
+      "username": "RashyY",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/e206e720-4bcf-4fa2-afbd-4fd39d4aa0ff/f021aa71-b56b-4c3d-953a-45a54061695e",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2056396220000518144",
+      "twitterUrl": "https://x.com/i/user/2056396220000518144",
+      "wallets": [
+        "g14J5Jtays7kzC81ynPxse6x79KdZFf6ABhBUuD5znE"
+      ],
+      "walletAddress": "g14J5Jtays7kzC81ynPxse6x79KdZFf6ABhBUuD5znE",
+      "resolvedAvatarDecoration": "achievement:followers-1k",
+      "totalPaidUsdc": 12145.812166,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 45,
+      "userId": "747ff85e-44cd-4266-aa60-d743227e776f",
+      "username": "MarlonTrades",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/747ff85e-44cd-4266-aa60-d743227e776f/7ae7a572-eadc-4179-82e8-089eb22c35e2",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2004833333528985600",
+      "twitterUrl": "https://x.com/i/user/2004833333528985600",
+      "wallets": [
+        "3PwXa9BRA2sUdjtcGxs4bVLBau2dHTuZwtb6CbpTpdvA"
+      ],
+      "walletAddress": "3PwXa9BRA2sUdjtcGxs4bVLBau2dHTuZwtb6CbpTpdvA",
+      "resolvedAvatarDecoration": "achievement:views-1m",
+      "totalPaidUsdc": 12091.834277,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 46,
+      "userId": "fc10f8e6-3080-4ac7-a7ad-cd9da9a953f0",
+      "username": "asta",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/2MRDbEMVJgmV6fnkQDaeFicEMtw6BqV81284goJ6dKtc/1c92e969-e87f-4946-8762-a4856fc8ecc1",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1929620896752246784",
+      "twitterUrl": "https://x.com/i/user/1929620896752246784",
+      "wallets": [
+        "2MRDbEMVJgmV6fnkQDaeFicEMtw6BqV81284goJ6dKtc"
+      ],
+      "walletAddress": "2MRDbEMVJgmV6fnkQDaeFicEMtw6BqV81284goJ6dKtc",
+      "resolvedAvatarDecoration": "epic",
+      "totalPaidUsdc": 12089.162805,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 47,
+      "userId": "1aa084f0-8044-4ba4-bdcc-0235e4c06d6d",
+      "username": "daumen",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/1aa084f0-8044-4ba4-bdcc-0235e4c06d6d/a0468d3b-9e82-45b8-8eb0-fcce5f31f047",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1762266425589149696",
+      "twitterUrl": "https://x.com/i/user/1762266425589149696",
+      "wallets": [
+        "8MaVa9kdt3NW4Q5HyNAm1X5LbR8PQRVDc1W8NMVK88D5"
+      ],
+      "walletAddress": "8MaVa9kdt3NW4Q5HyNAm1X5LbR8PQRVDc1W8NMVK88D5",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 12031.662384,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 48,
+      "userId": "020a645e-d677-4b75-86ef-f1c8429cf2e1",
+      "username": "Anglio",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/020a645e-d677-4b75-86ef-f1c8429cf2e1/232408ec-4bc6-4d6f-9006-a8de5b7421d1",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "2729214382",
+      "twitterUrl": "https://x.com/i/user/2729214382",
+      "wallets": [
+        "2ksQ77e9e5SS6VA6poanRGWfkU3R4R5wZnptbJHb2nx9"
+      ],
+      "walletAddress": "2ksQ77e9e5SS6VA6poanRGWfkU3R4R5wZnptbJHb2nx9",
+      "resolvedAvatarDecoration": "achievement:multiple-100x",
+      "totalPaidUsdc": 11997.841392,
+      "payoutCount": 7,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 49,
+      "userId": "a69efc70-447e-4c9b-b7bd-7150d32110d7",
+      "username": "yougetnothing0x",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/a69efc70-447e-4c9b-b7bd-7150d32110d7/26610c28-fa52-4d51-9cbd-8e78e7103c9d",
+      "isVerified": false,
+      "verifiedBadgeVisible": true,
+      "twitterId": null,
+      "twitterUrl": null,
+      "wallets": [
+        "8fg1kS4PFounH7aLyJULxkrQcpN5ei6ozq8YXVTn5tXS"
+      ],
+      "walletAddress": "8fg1kS4PFounH7aLyJULxkrQcpN5ei6ozq8YXVTn5tXS",
+      "resolvedAvatarDecoration": null,
+      "totalPaidUsdc": 11821.164014,
+      "payoutCount": 3,
+      "lastPaidAt": "2026-11-27T20:27:37.425Z"
+    },
+    {
+      "rank": 50,
+      "userId": "cadf880d-def9-44f0-869b-1081cf69adf6",
+      "username": "WinAllDay_",
+      "profileImageUrl": "https://socialimages.pump.fun/profile-images/98Gfo4iGa2tfn9wT7i9o3tAZeP8B9z2ZqP3Epqs6n5Zu/90a73050-8bb9-4938-b0ad-e806f3c5cc1a",
+      "isVerified": true,
+      "verifiedBadgeVisible": false,
+      "twitterId": "1573507223644504064",
+      "twitterUrl": "https://x.com/i/user/1573507223644504064",
+      "wallets": [
+        "98Gfo4iGa2tfn9wT7i9o3tAZeP8B9z2ZqP3Epqs6n5Zu"
+      ],
+      "walletAddress": "98Gfo4iGa2tfn9wT7i9o3tAZeP8B9z2ZqP3Epqs6n5Zu",
+      "resolvedAvatarDecoration": null,
+      "totalPaidUsdc": 11730.114708,
+      "payoutCount": 5,
+      "lastPaidAt": "2026-11-26T17:29:44.580Z"
+    }
+  ],
+  "totalEarners": 13910,
+  "generatedAt": "2026-11-28T16:35:11.280Z",
+  "windowPaidV1Usdc": 2303185.216041,
+  "windowPaidV2Usdc": 732458.771121
+}

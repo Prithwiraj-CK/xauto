@@ -110,3 +110,8 @@ Keep `TWITTERAPI_KEY`, `DISCORD_WEBHOOK_URL`, and `X_BOT_USERNAME` in the gitign
 - **First 30 min after each post**: reply to every comment. Early replies are the biggest reach signal.
 - **Wins**: post real PnL cards when you have one, with the setup. Occasionally post a loss.
 - **Engage**: use the reply drafts. No shilling in replies; your profile does that.
+
+
+## Pump.fun
+
+See [`pumpfun/`](pumpfun/README.md) for the private call dashboard, source research, Discord breakdowns, paper simulation, and five-hour X promotion integration. Live trading and automatic publishing remain disabled; the section documents the remaining requirements.

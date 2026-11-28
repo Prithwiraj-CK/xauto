@@ -1,0 +1,44 @@
+Pump.fun caller research, 28 November 2026
+
+Scope and evidence
+Fetched public first-party Pump.fun stats for 79 callers at around 16:36-16:43 UTC (22:06-22:13 IST). Candidate universe: top 100 all-time confirmed reward earners, supplemented with the current weekly top-30 and additional shortlisted names; 109 unique attempted, 79 successful and 30 rate-limited (429). Stopped reads rather than circumventing the limit. Of the 100 all-time earners, 70 have valid reads. This is a ranked researched subset, not every caller on Pump.fun.
+
+Raw records: comparison_expanded.json.gz contains the per-caller stats and read errors; payouts.json is the rolling 1w top 50; payouts_all.json is the all-time top 100. caller_comparison.csv is the compact result. build_report.py rebuilds it from frozen inputs. Amounts are platform-reported confirmed payouts, not independently traced Solana transfers in this research.
+
+Sources
+https://frontend-api-v3.pump.fun/users/{walletAddress}/callout-stats
+https://frontend-api-v3.pump.fun/payouts/leaderboard?page=0&pageSize=50&period=1w
+https://frontend-api-v3.pump.fun/payouts/leaderboard?page=0&pageSize=100
+https://docs.pump.fun/openapi.public.json
+https://pump.fun/docs/callout-reward-terms
+https://pump.fun/profile/6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP
+https://pump.fun/profile/HarryPaulDavies
+https://pump.fun/profile/slingoor
+https://pump.fun/profile/jackduvalcalls
+https://cryptobriefing.com/pump-fun-callout-rewards-follower-profits/
+
+Definitions and ranking
+2x means a reported peak multiple, not sold profit. Weekly and monthly windows include calls created in the window PLUS older calls admitted because they received an attributed follower buy within the window. For example Cupsey's weekly total 27 is 13 created plus 14 older calls. Old calls may carry already-achieved peaks. Thus these windows do not prove 25 of his latest 27 NEW picks doubled. The weekly/monthly samples overlap and outcomes are correlated.
+Rank eligible callers with >=10 weekly and >=30 monthly priced calls, using the smaller of the two Wilson lower-bound scores for the 2x proportion, z=1.96. Use this as a descriptive sample-size penalty, not an independently valid statistical guarantee. There are 70 eligible callers. Re-ranking simply by monthly hit rate changes the order (jackduvalcalls ranks more highly), but Cupsey remains first. Small samples such as frankielapenna are excluded by the thresholds. Full chronological call history returned 403 Client not allowed; exact new-call streaks, 10x frequency, and latency-adjusted follower returns remain unverified.
+
+Main findings
+Cupsey: 25/27 weekly hit 2x, 68/71 monthly, monthly median peak 5.15x, 227/266 all-time. Rolling weekly payout 89,854.79 USDC; all-time approximately 849,036 (see raw board for exact snapshot). HarryPaulDavies: 31/39 weekly, 106/131 monthly, median peak 3.73x. jackduvalcalls: 14/17 weekly, 41/49 monthly, median peak 3.36x. These are the strongest practical peak-consistency candidates in the checked set when considering both windows and sample size; they are not a proven profitable repost strategy.
+
+Thedetective's recent weekly peak rate is 21/23 (91.3%), versus 46/68 (67.6%) monthly. This suggests stronger recent selected-window performance, not a proven consecutive winning streak. DipWheeler has a larger sample: 43/53 weekly and 125/182 monthly.
+
+Follower outcomes add a different ranking. Pump defines tailPnl as aggregate whole-position PnL CHANGE of attributed follower cohorts over [callout,+1h/+24h], across served callouts. This is platform-computed and includes neither a personal follower simulation nor a guarantee of realized cash profit. Cohorts/horizons and covered call counts differ, so don't compare absolute totals as returns per dollar.
+Cupsey weekly: +39,274.59 USD at 1h, -65,800.89 at 24h. HarryPaulDavies: -20,776.47 at 1h, -51,864.64 at 24h (exact in CSV). PoorGoat +41,001 approximately at 24h; thedetective +26,636; schoen +27,477; slingoor +61,002. Positive aggregate totals do not establish that most individual calls or followers were profitable.
+
+Individual example
+Cupsey's 23 Nov privacy-narrative call, id aae725d8-66f9-4105-a7c6-61dc800e402f, had reported peak 10.6687x and snapshot current multiple 0.15318x. Its thesis framed the coin as a Solana privacy meme. A 24 Nov viral GTA-content call, id 2c35b1fb-73fc-4b24-8456-ac759212d2d0, peaked 3.1638x and snapshot current multiple 0.73176x. These are two position-linked examples among 53 visible profile callouts; the page is not a complete chronological history, and these examples are not used to estimate population rates or realized caller returns.
+
+How the leading accounts call
+Cupsey uses simple cultural/narrative explanations, viral clips, developer-history claims, and following other traders. HarryPaulDavies uses project/product theses, chain-ecosystem bets, founder-background claims and social interactions. Slingoor uses a recognizable voice, recurrent ecosystem/pair themes and community updates. Jackduvalcalls uses developer/product assertions, current events and a strong recurring identity. Claims inside their posts are their claims; not independently established facts about developers or products. Public profiles demonstrate the format, not its causal impact on payouts.
+
+How money enters
+Pump pays eligible callers USDC, separately from the caller's own trading PnL or creator fees. Formal terms leave the formula confidential, rewards discretionary, and payout amounts variable. October reporting says the program reduced rewards for high-frequency posting and low-market-cap calls and shifted attention to follower results; the precise current weights cannot be inferred from payouts. An established audience can plausibly drive more attributed followers/trades, but this research does not prove causal weights or an earning forecast for a new account.
+
+An approach we can evaluate
+Use Cupsey/HPD/Jack as a peak-consistency watchlist, and PoorGoat/thedetective/schoen/slingoor as a separate follow-through comparison. Capture new calls once, verify mint and actual publish time, reject already stale thesis facts, and measure price movement before our own post. Two callers naming a coin must not be assumed independent: one may follow the other. Stamp our own call price, source-event delay and available liquidity. Evaluate every eligible event, including passes and failures. Compare repost-all, one-source, and evidence-filtered selections at the same first actionable time, same size and same costs. Report 2x and 10x from OUR timestamp, drawdown before upside, and time available to act. Current data cannot establish the benefit of such a filter or an achievable entry latency.
+
+Content can use original wording without a public source shoutout. Developer history, integrations, news and ownership claims must have evidence; don't invent a personal entry, insider connection or realized return. Publish wins with a running complete call record rather than deleting losing calls. Revenue could come from discretionary Pump rewards, explicitly disclosed referrals, and eventually a research/community subscription if users value the full record. No projected income is supported yet. Do not coordinate artificial buys, self-trades or engagement to inflate rewards. Pump's terms prohibit such activity and automated callouts for inflating measured activity. Nothing was posted, no account connected, and no trading or posting automation enabled in this research.

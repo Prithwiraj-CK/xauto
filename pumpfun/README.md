@@ -1,0 +1,93 @@
+# Pump.fun Call Desk
+
+Private local dashboard, prospective paper ledger, public-call monitoring, Discord breakdowns, and five-hour promotion windows for recorded X posts.
+
+## Current capabilities
+
+| Component | Status |
+| --- | --- |
+| Local dashboard and SQLite ledger | Implemented; observed running on the owner's Mac |
+| Seven source profiles | Polled approximately every 60 seconds; partial position-linked coverage |
+| Public shoutouts | Included in generated drafts |
+| Discord webhook outbox | Implemented; setup and research reports delivered and read back |
+| Paper simulation | $2 positions, 10% price target, costs and entry delay included |
+| Five-hour X scroll campaigns | Implemented; cutoff tested; no real multi-campaign cycle observed yet |
+| Automatic X/Pump publication | Not implemented; publication URLs are operator-attested |
+| Live buys and sells | Disabled; no wallet signer connected |
+| Jupiter | Two $2 quote-only routes verified; no trades executed |
+
+The dashboard starts with no publications or paper trades. Earlier winners are baseline research, never presented as our own historical performance.
+
+## Run locally
+
+From the repository root, using Python 3.9 or later:
+
+```sh
+python3 pumpfun/server.py
+```
+
+Open **http://127.0.0.1:8787**. It binds only to loopback. No external service receives dashboard data except explicitly configured Discord notifications. Runtime state is stored in the ignored `pumpfun/data/` directory.
+
+Edit `pumpfun/config.json` before starting to change simulation assumptions or the watchlist. Each paper position saves its own rule snapshot.
+
+## Discord
+
+Create `~/.config/sinclair-call-desk/discord_webhook` containing your webhook URL. Set its directory permissions to `700` and the file to `600`. Do not put the URL in source, shell history, screenshots, commits, or the dashboard.
+
+The outbox reports fresh source calls, their evidence and drafts, recorded publication URLs, paper entries/exits, source monitoring issues, and completed scroll cycles. Mentions are disabled. Event keys prevent normal duplicate sends. A timeout or interrupted send is marked uncertain for operator inspection; explicit HTTP rejections use backoff.
+
+Webhook credentials, Discord receipts, source polling records, databases, wallet sessions, and logs are intentionally absent from this repository.
+
+## Paper accounting
+
+Defaults: $1,000 starting demo bankroll; $2 per call; 30-second entry delay; estimated 1% fee and 1% slippage per side; 1.1× price target; 0.7× stop; 24-hour time exit; $10,000 minimum observed pair liquidity.
+
+The stop and time exit are **paper assumptions**, not authorized live trading rules. A 10% price rise is not 10% net profit. Quotes are sampled: gaps can worsen fills, and movements between samples can be missed. No eligible fill within five minutes after the entry delay is marked unfilled. Positions consume demo bankroll capacity. Older source peaks never supply a simulated entry.
+
+After posting and checking the real public URL, record it immediately:
+
+```sh
+python3 pumpfun/server.py --record SOURCE_CALLOUT_ID x https://x.com/SinClair_0000/status/TWEET_ID
+python3 pumpfun/server.py --record SOURCE_CALLOUT_ID pump 'https://pump.fun/coin/MINT?highlight_callout=CALLOUT_ID'
+```
+
+These commands record an operator attestation; they do not publish or independently verify the post. X timestamps are decoded from the ID and must be within ten minutes. Pump time is the time of attestation. One paper position is created on the signal's first publication across either platform.
+
+## Five-hour scroll integration
+
+Install the optional dependency:
+
+```sh
+python3 -m pip install -r pumpfun/requirements.txt
+```
+
+The integration uses the root `run_daily.py`, `scheduled_run.py`, `x_actions.py`, and an existing authorized Telegram session at `out/telegram.session`. Existing credential setup remains outside this section.
+
+```sh
+python3 pumpfun/scroll_worker.py
+```
+
+Run that command every five minutes using your local scheduler. `XAUTO_ROOT` can point at another configured xauto checkout. No active recorded X publication means no X/Telegram action. Do not run competing legacy Orbit promotion jobs against the same session.
+
+Active tweets rotate through one group-wide cadence. The worker covers ten new member links after the latest share, likes/reacts, then shares one eligible tweet. Each tweet expires five hours after its own X publication. Candidate sets and uncertain external writes remain durable. The wrapper reuses the included `integrations/orbit.py` snapshot from the running bot; it does not install or enable MEGA jobs.
+
+## Pump and Jupiter limitations
+
+The owner's signed-in Pump composer required a holding worth at least $1 of each called coin. A requested $2 buy is not yet executing. Any external buy must reach a wallet recognized by the Pump account, and recognition must be verified.
+
+Jupiter quote-only requests succeeded for two researched PumpSwap tokens. This does not establish routes for brand-new bonding-curve tokens or prove execution. Jupiter requires a wallet signature. No private keys or seed phrases are loaded by this project. Jupiter Trigger V2 currently documents a $10 minimum, so the proposed $2 exit needs a regular swap submitted by a price watcher and authorized signer. That live execution path is not implemented.
+
+## Checks
+
+```sh
+python3 pumpfun/test_paper.py
+python3 pumpfun/test_notify.py
+```
+
+Tests use temporary databases and a small public parser fixture. They do not post, sign, buy, sell, or alter the live ledger. Research outputs can be rebuilt from the frozen compressed snapshot with:
+
+```sh
+python3 pumpfun/research/2026-11-28/build_report.py
+```
+
+See [caller research](research/2026-11-28/research_notes.txt), [comparison CSV](research/2026-11-28/caller_comparison.csv), and [Jupiter feasibility](research/jupiter-2026-11-28/feasibility.txt). These are dated snapshots, not current recommendations.
