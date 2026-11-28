@@ -14,7 +14,7 @@ Private local dashboard, prospective paper ledger, public-call monitoring, Disco
 | Five-hour X scroll campaigns | Implemented; cutoff tested; no real multi-campaign cycle observed yet |
 | Automatic X/Pump publication | Not implemented; publication URLs are operator-attested |
 | Live buys and sells | Disabled; no wallet signer connected |
-| Jupiter | Two $2 quote-only routes verified; no trades executed |
+| Jupiter | One owner-signed ~$2 cCAT buy observed; Pump holding gate unlocked |
 
 The dashboard starts with no publications or paper trades. Earlier winners are baseline research, never presented as our own historical performance.
 
@@ -73,9 +73,9 @@ Active tweets rotate through one group-wide cadence. The worker covers ten new m
 
 ## Pump and Jupiter limitations
 
-The owner's signed-in Pump composer required a holding worth at least $1 of each called coin. A requested $2 buy is not yet executing. Any external buy must reach a wallet recognized by the Pump account, and recognition must be verified.
+The owner's signed-in Pump composer required a holding worth at least $1 of each called coin. On 28 November 2026 the owner signed a 0.0283 SOL cCAT buy through Jupiter. Pump showed $1.99 spent and approximately $1.97 held, and its callout button became enabled after test text was entered. The draft was cleared without publishing. This verifies the holding gate for this token and account, not successful callout submission or every token.
 
-Jupiter quote-only requests succeeded for two researched PumpSwap tokens. This does not establish routes for brand-new bonding-curve tokens or prove execution. Jupiter requires a wallet signature. No private keys or seed phrases are loaded by this project. Jupiter Trigger V2 currently documents a $10 minimum, so the proposed $2 exit needs a regular swap submitted by a price watcher and authorized signer. That live execution path is not implemented.
+Jupiter quote-only requests succeeded for two researched PumpSwap tokens before that manual purchase. This does not establish routes for brand-new bonding-curve tokens or unattended execution. The connected browser wallet requires approvals; it is not a server signing connection. Jupiter requires a wallet signature. No private keys or seed phrases are loaded by this project. Jupiter Trigger V2 currently documents a $10 minimum, so the proposed $2 exit needs a regular swap submitted by a price watcher and authorized signer. That live execution path is not implemented.
 
 ## Checks
 

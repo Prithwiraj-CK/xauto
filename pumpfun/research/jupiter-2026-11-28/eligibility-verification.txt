@@ -1,0 +1,9 @@
+28 November 2026, Asia/Kolkata
+Owner-signed Jupiter test into the same wallet as Sinclair6969.
+Token: Confidential Cat (cCAT), mint 6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump
+Prepared input: 0.0283 SOL. Jupiter subsequently showed 221,495.34 cCAT held.
+Pump profile showed one trade, $1.99 spent and approximately $1.97 holding value.
+Composer no longer displayed the insufficient-holding warning. After entering a clearly identified test draft, Call $cCAT was enabled (isEnabled=true).
+No submission was made. Test draft was cleared and composer closed.
+Scope: holding eligibility observed, not public submission, reward eligibility, or unattended trading.
+No private keys or seed phrases accessed. Browser connection is not a delegated server signer.
