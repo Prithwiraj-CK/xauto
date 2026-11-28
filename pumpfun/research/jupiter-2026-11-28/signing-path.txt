@@ -1,0 +1,23 @@
+Signing investigation: 28 November 2026
+
+Documented candidate: Turnkey owner-controlled encrypted import, preserving the same address, followed by delegated signing. This is not configured or verified in the owner account.
+
+Owner-authorized plan: $2 per entry, $30 gross buys per Asia/Kolkata calendar day, maximum 15 entries, +10% price target. Daily cap is not a loss cap; sells should not replenish the day's entry budget. These are recorded requirements, not live enforced controls. Fees/rent require separate accounting; they are not covered by a claim that 15 x $2 is the total transaction cost.
+
+Account creation/login is currently the blocking step. The owner must accept terms, and personally handle any wallet key export/import. Codex must not read, copy, log, or store wallet private keys or seed phrases. Import should only occur in the official origin-isolated encrypted frame, after the flow has been prepared.
+
+Proposed verification gates after account setup:
+1. Verify imported public address equals the existing Pump address.
+2. Create a non-root delegated user; explicitly deny exports and policy changes. Do not use root credentials in the bot.
+3. Build and test policies against real Jupiter transaction structure, including lookup tables, token instructions, fees/rent, buy/sell amounts, and destination ownership. A Jupiter program allowlist alone does not restrict asset spending. Do not claim a USD budget is enforced by Turnkey unless tested.
+4. Implement durable gross-buy reservations, transaction reconciliation after uncertain sends, one-call/one-entry deduplication, fee limits, and target monitoring. Do not blindly resubmit after a timeout.
+5. Owner approves the actual delegation and required live verification transaction. Enable only after policy denial tests and a confirmed buy/sell cycle.
+
+Independent gap: Pump public API is read-only; automated public callout publishing is still not implemented. Signing setup alone does not complete the full calling pipeline.
+
+Primary references:
+https://www.turnkey.com/migration
+https://docs.turnkey.com/features/wallets/import-wallets
+https://docs.turnkey.com/features/policies/delegated-access/security
+https://docs.turnkey.com/features/policies/examples/solana
+https://docs.pump.fun/scopes/
