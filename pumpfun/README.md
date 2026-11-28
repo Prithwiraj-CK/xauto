@@ -111,3 +111,14 @@ node pumpfun/signing/check.mjs
 ```
 
 The checker performs read-only API calls, verifies the configured user and rejects root credentials. It prints only a sanitized status report. `init-import.mjs` requests an encrypted import challenge after the same identity check; it neither accepts nor submits wallet key material and currently fails with API permission code 7 until the owner grants import access. No server signer, buy/sell executor or automatic Pump publisher is implemented by these setup tools.
+
+### Encrypted import bridge (setup only)
+
+```sh
+node --test pumpfun/signing/import-server.test.mjs
+node pumpfun/signing/import-server.mjs
+```
+
+The setup bridge binds only to `127.0.0.1:8788`. It uses the official `@turnkey/iframe-stamper` 2.11.1 with `https://import.turnkey.com`; the parent page has no wallet-key input and requests encrypted frame output only. Server POSTs require the exact host, same origin, JSON content type and a random setup nonce. The service API credential stays server-side outside the repository. No request bodies or raw SDK errors are logged.
+
+The owner must first authenticate the two approved import-only policies in Turnkey. The bridge then prepares an import challenge, and the owner personally completes the cross-origin frame and import submission. Do not inspect or capture the filled frame. Successful import is checked against the established Pump public address; a mismatch keeps signing disabled. The bridge never enables trading. An uncertain submission is not retried automatically. The localhost request-boundary tests passed; a real encrypted import remains unverified.
