@@ -45,7 +45,8 @@ def eligible(signal, now, armed_at):
 
 def validate_order(order, expected_input_mint, expected_output_mint, expected_wallet,
                    expected_raw_amount, quoted_at, now, max_slippage_bps,
-                   max_nonrefundable_lamports, max_rent_lamports):
+                   max_nonrefundable_lamports, max_rent_lamports,
+                   costs_authorized=False, recoverable_rent_verified=False):
     """Validate quote metadata only; this is NOT transaction validation."""
     if not 0 <= now - quoted_at <= 10:
         raise Refused('EXPIRED_QUOTE')
@@ -61,16 +62,24 @@ def validate_order(order, expected_input_mint, expected_output_mint, expected_wa
         usd = Decimal(str(order['inUsdValue']))
         if not usd.is_finite() or not Decimal('0') < usd <= Decimal('2'):
             raise Refused('INPUT_OVER_TWO_USD_OR_UNKNOWN')
-        if not 0 <= int(order['slippageBps']) <= max_slippage_bps:
+        slippage = int(order['slippageBps'])
+        if not 0 <= slippage <= 10000:
+            raise Refused('INVALID_SLIPPAGE')
+        if max_slippage_bps is not None and slippage > max_slippage_bps:
             raise Refused('SLIPPAGE_LIMIT')
         if int(order['outAmount']) <= 0 or int(order['otherAmountThreshold']) <= 0:
             raise Refused('INVALID_OUTPUT')
-        # Null limits mean the owner has not approved these extra costs.
-        if max_nonrefundable_lamports is None or max_rent_lamports is None:
-            raise Refused('FEE_LIMITS_NOT_AUTHORIZED')
+        # The owner chose no custom caps. That is an explicit configuration,
+        # not an accidental fallback for missing authorization.
+        if not costs_authorized:
+            raise Refused('COSTS_NOT_AUTHORIZED')
         fees = int(order['signatureFeeLamports']) + int(order['prioritizationFeeLamports'])
         rent = int(order['rentFeeLamports'])
-        if fees < 0 or rent < 0 or fees > max_nonrefundable_lamports or rent > max_rent_lamports:
+        if rent > 0 and not recoverable_rent_verified:
+            raise Refused('RENT_RECOVERY_NOT_VERIFIED')
+        if (fees < 0 or rent < 0 or
+                (max_nonrefundable_lamports is not None and fees > max_nonrefundable_lamports) or
+                (max_rent_lamports is not None and rent > max_rent_lamports)):
             raise Refused('FEE_LIMIT')
     except Refused:
         raise

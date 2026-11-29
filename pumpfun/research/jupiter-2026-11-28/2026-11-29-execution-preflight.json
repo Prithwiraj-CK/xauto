@@ -34,10 +34,15 @@
   "blockers": [
     "No owner authorization key configured",
     "No restricted delegated signer configured",
-    "Fee and slippage limits awaiting owner choice",
     "Complete instruction validation and lookup resolution unimplemented",
     "Live signing and execution transport unimplemented",
-    "Pump automatic publisher unimplemented; public API read-only"
+    "Pump automatic publisher unimplemented; public API read-only",
+    "Owner accepts rent only if recoverable; recovery/account-close checks unimplemented"
   ],
-  "live_enabled": false
+  "live_enabled": false,
+  "owner_cost_choice": {
+    "custom_fee_caps": false,
+    "custom_slippage_cap": false,
+    "require_verified_recoverable_rent": true
+  }
 }

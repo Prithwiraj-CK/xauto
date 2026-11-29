@@ -98,7 +98,7 @@
     "take_profit_price_pct": 10,
     "stop_loss_pct": null,
     "enabled": false,
-    "status": "Privy import verified. Budget/freshness guard module tested; no live signing or execution transport. Awaiting owner/signer credentials, cost limits, full transaction validation and Pump publishing integration.",
+    "status": "Privy import verified; no custom fee/slippage caps per owner. Account rent requires verified recovery to this wallet. Owner/signer credentials, full transaction validation, execution transport and Pump publisher remain pending; live disabled.",
     "daily_buy_budget_usd": 30,
     "max_daily_entries": 15,
     "budget_timezone": "Asia/Kolkata",
@@ -106,7 +106,9 @@
     "signing_setup_candidate": "Privy wallet import verified; restricted trading signer and live executor are not configured.",
     "max_network_fee_usd": null,
     "max_account_rent_usd": null,
-    "max_slippage_bps": null
+    "max_slippage_bps": null,
+    "costs_authorized": true,
+    "require_recoverable_rent": true
   },
   "execution_feasibility": {
     "buy_quote_samples": 2,

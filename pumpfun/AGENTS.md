@@ -10,3 +10,5 @@ The owner changed this workflow on 29 November 2026:
 - Authorized entry requirements: $2 each, at most $30 gross buys and 15 entries per Asia/Kolkata calendar day. Sells do not replenish the entry budget. Target is +10% price, not guaranteed net profit; no live stop or time exit has been authorized.
 - These requirements are not evidence that signing, execution, publishing, or provider-enforced limits are implemented. Verify each before enabling.
 - Never put credentials in source, logs, tool output or dashboard responses. Never handle wallet private keys or seed phrases. Turnkey and Privy service API credentials belong outside the repo.
+
+- Owner cost choice on 29 November 2026: no custom live network-fee, account-rent amount or slippage caps. Accept account rent only when its recovery to the same wallet is verified. A quote field named rent is not recovery evidence. Do not restore declined caps. The $2 gross entry and $30/15-entry daily limits remain.

@@ -177,3 +177,11 @@ keys in the AutoTrade app's **Keys and quorums** page:
 Do not grant either key wallet permissions merely to create the credentials.
 Never put the Solana wallet key in these files. The owner must perform new
 credential creation and secret entry without agent observation.
+
+Owner cost decision, 29 November 2026: no custom live fee or slippage caps.
+Null caps now explicitly mean uncapped only when `costs_authorized` is true.
+Account rent still requires verified recoverability to the same wallet.
+The existing quote metadata does not establish that; account ownership, close
+authority and recovery destination validation remain unimplemented. No
+automatic account cleanup or guarantee of rent recovery has been claimed.
+These settings do not change the paper simulation's estimated fees/slippage.

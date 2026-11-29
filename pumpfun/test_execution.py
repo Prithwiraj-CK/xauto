@@ -127,8 +127,24 @@ class Guards(unittest.TestCase):
             return validate_order(o,'SOL','TOKEN','wallet',123,NOW,NOW,100,None,None)
         with self.assertRaisesRegex(Refused, 'INPUT_OVER_TWO_USD'):
             validate(order)
-        with self.assertRaisesRegex(Refused, 'FEE_LIMITS_NOT_AUTHORIZED'):
+        with self.assertRaisesRegex(Refused, 'COSTS_NOT_AUTHORIZED'):
             validate({**order,'inUsdValue':2})
+
+    def test_owner_uncapped_choice_still_requires_rent_recovery_evidence(self):
+        order = {'transaction':'synthetic','requestId':'fixture','taker':'wallet',
+                 'inputMint':'SOL','outputMint':'TOKEN','swapMode':'ExactIn',
+                 'inAmount':'123','inUsdValue':2,'slippageBps':200,
+                 'outAmount':'10','otherAmountThreshold':'9',
+                 'signatureFeeLamports':500000,'prioritizationFeeLamports':500000,
+                 'rentFeeLamports':4465320}
+        def check(recoverable):
+            return validate_order(order,'SOL','TOKEN','wallet',123,NOW,NOW,None,None,None,
+                                  costs_authorized=True,recoverable_rent_verified=recoverable)
+        with self.assertRaisesRegex(Refused, 'RENT_RECOVERY_NOT_VERIFIED'):
+            check(False)
+        result = check(True)
+        self.assertTrue(result['metadata_validated_only'])
+        self.assertFalse(result['signing_allowed'])
 
 
 if __name__ == '__main__':
