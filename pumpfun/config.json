@@ -98,12 +98,15 @@
     "take_profit_price_pct": 10,
     "stop_loss_pct": null,
     "enabled": false,
-    "status": "Linked Pump wallet imported into Privy and public address verified. Deny-all setup policy blocks signing and exports; no delegated signers. Live execution disabled.",
+    "status": "Privy import verified. Budget/freshness guard module tested; no live signing or execution transport. Awaiting owner/signer credentials, cost limits, full transaction validation and Pump publishing integration.",
     "daily_buy_budget_usd": 30,
     "max_daily_entries": 15,
     "budget_timezone": "Asia/Kolkata",
-    "budget_status": "Owner-authorized limits recorded; no live executor is enabled.",
-    "signing_setup_candidate": "Privy wallet import verified; restricted trading signer and live executor are not configured."
+    "budget_status": "Durable guard module tested: $2 reservations, $30/15 per IST day, no reuse after sells; not connected to a live executor.",
+    "signing_setup_candidate": "Privy wallet import verified; restricted trading signer and live executor are not configured.",
+    "max_network_fee_usd": null,
+    "max_account_rent_usd": null,
+    "max_slippage_bps": null
   },
   "execution_feasibility": {
     "buy_quote_samples": 2,

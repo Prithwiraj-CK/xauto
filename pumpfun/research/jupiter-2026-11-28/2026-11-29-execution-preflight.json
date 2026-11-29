@@ -1,0 +1,43 @@
+{
+  "checked_at_utc": "2026-11-29T09:12:28.959237+00:00",
+  "scope": "one unsigned cCAT order for the linked Pump wallet; not signed or submitted",
+  "quote": {
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "outputMint": "6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump",
+    "inAmount": "28000000",
+    "inUsdValue": 1.9559055807350523,
+    "router": "metis",
+    "slippageBps": 100,
+    "signatureFeeLamports": 5000,
+    "prioritizationFeeLamports": 2393,
+    "rentFeeLamports": 4465320
+  },
+  "indicative_rent_funding_usd": 0.3119194395631373,
+  "indicative_network_fee_usd": 0.0005164289270847943,
+  "transaction_structure": {
+    "transaction_version": 0,
+    "required_signatures": 1,
+    "payer_matches": true,
+    "static_program_ids": [
+      "ComputeBudget111111111111111111111111111111",
+      "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "11111111111111111111111111111111",
+      "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
+    ],
+    "unresolved_program_instructions": 0,
+    "lookup_table_count": 3,
+    "instruction_count": 9,
+    "transaction_validated": false,
+    "signing_allowed": false
+  },
+  "blockers": [
+    "No owner authorization key configured",
+    "No restricted delegated signer configured",
+    "Fee and slippage limits awaiting owner choice",
+    "Complete instruction validation and lookup resolution unimplemented",
+    "Live signing and execution transport unimplemented",
+    "Pump automatic publisher unimplemented; public API read-only"
+  ],
+  "live_enabled": false
+}

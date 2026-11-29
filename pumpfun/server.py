@@ -5,6 +5,7 @@ from datetime import datetime,timezone
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import notify
+import execution
 os.umask(0o077)
 ROOT=Path(__file__).resolve().parent
 CONFIG=json.loads((ROOT/'config.json').read_text())
@@ -45,6 +46,7 @@ def extract(html):
   except (ValueError,IndexError):pass
  return list(rows.values())
 def source_cycle():
+ expire_signals()
  with conn() as c:started=c.execute("SELECT value FROM meta WHERE key='started_at'").fetchone()[0]
  start_ts=datetime.fromisoformat(started).timestamp()
  for source in CONFIG['watchlist']:
@@ -73,6 +75,12 @@ def source_cycle():
     c.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?,?)',(source['name'],utc(),safe_error,0))
    if getattr(e,'code',None)==429:break
   time.sleep(.3)
+def expire_signals(now=None):
+ now=time.time() if now is None else now
+ with conn() as c:
+  for row in c.execute("SELECT id,created_at,status FROM signals WHERE status='ready'").fetchall():
+   try:execution.eligible(dict(row),now,0)
+   except execution.Refused:c.execute("UPDATE signals SET status='expired' WHERE id=? AND status='ready'",(row['id'],))
 def quote(mint):
  d=request_json('https://api.dexscreener.com/token-pairs/v1/solana/'+urllib.parse.quote(mint,safe=''))
  pairs=[p for p in d if p.get('baseToken',{}).get('address')==mint and float(p.get('priceUsd') or 0)>0]

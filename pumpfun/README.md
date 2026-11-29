@@ -13,7 +13,7 @@ Private local dashboard, prospective paper ledger, public-call monitoring and Di
 | Paper simulation | $2 positions, 10% price target, costs and entry delay included |
 | X publishing, scroll and MEGA | Disabled by the Pump-only rule; historical records retained |
 | Automatic X/Pump publication | Not implemented; publication URLs are operator-attested |
-| Live buys and sells | Disabled; Turnkey API credentials authenticated as non-root, but wallet import/signing not configured |
+| Live buys and sells | Disabled; Privy wallet import and deny-all policy verified. Budget guard module tested; signing/execution transport and Pump publisher remain unimplemented |
 | Jupiter | One owner-signed ~$2 cCAT buy observed; Pump holding gate unlocked |
 
 The dashboard starts with no publications or paper trades. Earlier winners are baseline research, never presented as our own historical performance.
@@ -122,3 +122,58 @@ node pumpfun/signing/import-server.mjs
 The setup bridge binds only to `127.0.0.1:8788`. It uses the official `@turnkey/iframe-stamper` 2.11.1 with `https://import.turnkey.com`; the parent page has no wallet-key input and requests encrypted frame output only. Server POSTs require the exact host, same origin, JSON content type and a random setup nonce. The service API credential stays server-side outside the repository. No request bodies or raw SDK errors are logged.
 
 The owner must first authenticate the two approved import-only policies in Turnkey. The bridge then prepares an import challenge, and the owner personally completes the cross-origin frame and import submission. Do not inspect or capture the filled frame. Successful import is checked against the established Pump public address; a mismatch keeps signing disabled. The bridge never enables trading. An uncertain submission is not retried automatically. The localhost request-boundary tests passed; a real encrypted import remains unverified.
+
+## Execution preparation, 29 November 2026
+
+`execution.py` implements atomic SQLite reservations for $2 gross buys, a $30
+/ 15-entry IST-day cap, source-age and arming checks, durable duplicate
+protection, and uncertain-send accounting. A sell does not free the buy budget.
+Only confirmed chain failure can release an attempted buy's reservation.
+Unresolved prior-day submissions block new-day reservations. Reconciliation
+after midnight carries the charge into the new day conservatively; an old-day
+reservation cannot begin submission on the new day.
+The +10% price predicate adds no live stop or time exit. This is a tested guard
+module, **not a connected live executor**. No signature or broadcast occurs.
+
+The source monitor now marks calls older than five minutes as `expired` before
+notification generation. Calls stay in the historical ledger. Execution must
+still re-check freshness at action time; a `ready` label alone is insufficient.
+
+`signing/privy/inspect-transaction.mjs` reads unsigned wire structure. It does
+not validate swap instructions, resolve lookup tables, prove destination
+ownership, or authorize signing. The checked Jupiter order used three lookup
+tables; no broad program-only policy was granted. Frozen public metadata and
+remaining blockers are in
+`research/jupiter-2026-11-28/2026-11-29-execution-preflight.json`.
+
+Privy app credentials remain outside the repo. Owner authorization belongs in
+`~/.config/sinclair-call-desk/privy-owner.env`; future bot authorization belongs
+in the separate `privy-signer.env`. Both templates are mode 0600. These are
+Privy P-256 authorization credentials, never Solana wallet private keys. The
+owner credential must not be loaded into the future trading worker. Neither
+key is created or granted wallet access by these templates. The current wallet
+remains ownerless in Privy with an app-managed deny-all policy until the owner
+control model is explicitly configured. App credentials can change that setup
+policy; they are not yet least-privilege runtime credentials.
+
+The requested automatic publisher is also separate: Pump's documented API
+scopes are read-only, with no public write, trading or on-behalf-of scope.
+A logged-in browser is not evidence of an unattended publishing integration.
+
+Tests: `python3 -m unittest discover -s pumpfun -p 'test_*.py'`. Includes racing
+workers, restart persistence, IST midnight, no-budget-reuse after closes and
+uncertain sends, stale/pre-arming calls, and the stale monitor queue regression.
+
+Privy credential setup requires the owner to create two distinct authorization
+keys in the AutoTrade app's **Keys and quorums** page:
+
+- `Sinclair owner`: save its quorum ID as `PRIVY_OWNER_QUORUM_ID` and its
+  authorization private key as `PRIVY_OWNER_AUTHORIZATION_KEY` in
+  `privy-owner.env`.
+- `Sinclair bot`: save its quorum ID as `PRIVY_SIGNER_QUORUM_ID` and its
+  authorization private key as `PRIVY_SIGNER_AUTHORIZATION_KEY` in
+  `privy-signer.env`.
+
+Do not grant either key wallet permissions merely to create the credentials.
+Never put the Solana wallet key in these files. The owner must perform new
+credential creation and secret entry without agent observation.
