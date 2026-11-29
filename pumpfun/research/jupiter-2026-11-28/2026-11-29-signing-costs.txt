@@ -1,0 +1,16 @@
+29 November 2026 signing-path update
+
+Turnkey API verified the imported key record is marked imported and its derived public address matches the existing Pump wallet. The service remains non-root, with two import-only setup policies. No blockchain signing or trades were enabled.
+
+Fresh quote-only comparison at 2026-11-29T07:41:58.226Z: same 28,300,000-lamport SOL input and cCAT output mint. Jupiter returned HTTP 200, router okx, output 271158696348 raw units, input USD estimate $2.0062631700441647, output USD estimate $1.9874970824775684; no taker or transaction. Turnkey indicative swap quote returned API permission code 7 with a billing-related error. No swap executed. This does not establish comparative executable fill quality or either path's profitability.
+
+Turnkey public Pay As You Go pricing checked 29 November: 25 free signatures per month, then $0.10 per signature. For direct Jupiter swaps signed through Turnkey, one buy signature plus one sell signature is $0.20 after the allowance. A 10% gross move on a $2 input is $0.20, before network, trading and slippage costs. At 15 completed round trips each day for 30 days, 900 signatures minus 25 free = 875 billed, or $87.50. This calculation concerns the direct signing path, not Turnkey native Swaps pricing, which is a different product. Actual remaining free allowance and funded provider billing status have not been verified.
+
+No fee-bearing plan or permission was enabled. The owner has been asked to choose free-allowance-only testing, cheaper signing research, or paid signing with a $3 daily cap. Reserve sell-signature capacity before each entry if free-only testing is selected.
+
+Sources:
+https://www.turnkey.com/pricing
+https://docs.turnkey.com/features/transaction-management/swap
+https://developers.jup.ag/docs/swap/order-and-execute
+
+Additional pricing candidate: Privy currently advertises a free Developer tier for 0–499 monthly active users, with 50,000 signatures and $1M transaction volume per month. The planned 900 buy/sell signatures over 30 days is below that advertised signature allowance. Source: https://www.privy.io/pricing (checked 29 November 2026). This is a pricing comparison only: no Privy account, app, imported wallet, API integration or equivalent key-isolation/policy verification has been configured. Do not migrate the wallet or claim compatibility from pricing alone.

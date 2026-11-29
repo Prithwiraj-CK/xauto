@@ -1,0 +1,20 @@
+{
+  "checked_at": "2026-11-29T07:41:58.226Z",
+  "input_lamports": "28300000",
+  "trades_executed": 0,
+  "turnkey": {
+    "quoted": false,
+    "error_code": 7,
+    "billing_related": true,
+    "unsupported_asset": false
+  },
+  "jupiter": {
+    "http_status": 200,
+    "quoted": true,
+    "router": "okx",
+    "outputAmount": "271158696348",
+    "inputUsdValue": 2.0062631700441647,
+    "outputUsdValue": 1.9874970824775684,
+    "transaction_present": false
+  }
+}

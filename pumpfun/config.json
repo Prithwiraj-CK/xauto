@@ -98,7 +98,7 @@
     "take_profit_price_pct": 10,
     "stop_loss_pct": null,
     "enabled": false,
-    "status": "Two import-only policies active. Encrypted Turnkey import channel verified ready; owner must complete import. No wallet imported or live signing enabled.",
+    "status": "Linked Pump wallet imported and public address independently verified. Import-only policies still block signing. Signing-fee budget decision pending.",
     "daily_buy_budget_usd": 30,
     "max_daily_entries": 15,
     "budget_timezone": "Asia/Kolkata",
@@ -116,8 +116,9 @@
     "verification_scope": "One owner-signed cCAT purchase into the same wallet as Pump; $1.99 spent, approximately $1.97 held; composer enabled after test text. No callout published.",
     "turnkey_api_authenticated": true,
     "turnkey_service_non_root": true,
-    "turnkey_wallet_imported": false,
-    "turnkey_import_only_policies_verified": true
+    "turnkey_wallet_imported": true,
+    "turnkey_import_only_policies_verified": true,
+    "wallet_public_address_verified": true
   },
   "publishing_channels": [
     "pump"
