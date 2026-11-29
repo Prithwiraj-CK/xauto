@@ -14,3 +14,23 @@ test('messages from an unconnected tab cannot invoke the local broker',async()=>
  const reply=await new Promise(resolve=>listener({type:'tick',identity:{account:'Sinclair6969'}},{id:'fixture',tab:{id:2,url:'https://pump.fun/profile/Sinclair6969'}},resolve));
  assert.equal(reply.error,'UNCONNECTED_TAB');assert.equal(calls,0);
 });
+
+test('eligible holder with the standard $1 notice reaches submission preparation',async()=>{
+ let filled='',submitting=false;
+ const submit={textContent:'Call $inu',disabled:false,getClientRects:()=>[{}]};
+ const dialog={textContent:'Add your callout',innerText:'Add your callout. Posting a callout requires holding $1 of $inu.',getClientRects:()=>[{}],
+  querySelector:()=>field,querySelectorAll:()=>[submit]};
+ const header={getClientRects:()=>[{}],getAttribute:k=>k==='aria-label'?'View profile':k==='href'?'/profile/Sinclair6969':null};
+ const call={textContent:'Callout',getClientRects:()=>[{}],click:()=>{}};
+ const create={textContent:'Create',getClientRects:()=>[{}],click:()=>{}};
+ class Area{dispatchEvent(){}}
+ Object.defineProperty(Area.prototype,'value',{set(v){filled=v;}});
+ const field=new Area();
+ const document={images:[],querySelector:()=>({}),querySelectorAll:q=>q==='a[href]'?[header]:q==='[role="dialog"]'?[dialog]:[create,call]};
+ const chrome={runtime:{sendMessage:async m=>{if(m.type==='submitting'){submitting=true;return {error:'TEST_STOP_BEFORE_POST'};}return {};}}};
+ let code=readFileSync(new URL('content.js',dir),'utf8').replace('setInterval(tick,5000);tick();','globalThis.runWork=work;');
+ const sandbox={chrome,document,HTMLTextAreaElement:Area,Event:class{},location:{pathname:'/coin/mint'},setTimeout};
+ vm.createContext(sandbox);vm.runInContext(code,sandbox);
+ await assert.rejects(sandbox.runWork({phase:'prepare',mint:'mint',signal_id:'signal',draft:'attributed source draft'}),/TEST_STOP_BEFORE_POST/);
+ assert.equal(filled,'attributed source draft');assert.equal(submitting,true);
+});

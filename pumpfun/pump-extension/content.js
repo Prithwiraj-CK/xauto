@@ -28,11 +28,12 @@ if(!globalThis.sinclairPumpConnector){
   }
   if(location.pathname!==coin){location.assign('https://pump.fun'+coin);return;}
   await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
-  if(identity().account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
+  await wait(()=>identity().account===ACCOUNT);
   const create=await wait(()=>buttons(document,'Create')[0]);create.click();
   const call=await wait(()=>buttons(document,'Callout')[0]);call.click();
   const dialog=await wait(()=>[...document.querySelectorAll('[role="dialog"]')].find(d=>visible(d)&&d.textContent.includes('Add your callout')));
-  if(dialog.innerText.includes('Posting a callout requires holding'))throw Error('HOLDING_NOT_ELIGIBLE');
+  // Pump displays the $1 notice even for eligible holders. Fill first and
+  // use the actual submit-button state; notice text is not a rejection.
   const field=dialog.querySelector('textarea[aria-label="Create a callout and alert your followers"],textarea[placeholder="Create a callout and alert your followers"]');
   if(!field)throw Error('CALL_FIELD_NOT_FOUND');
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,task.draft);
