@@ -98,12 +98,12 @@
     "take_profit_price_pct": 10,
     "stop_loss_pct": null,
     "enabled": false,
-    "status": "Linked Pump wallet imported and public address independently verified. Import-only policies still block signing. Signing-fee budget decision pending.",
+    "status": "Owner selected Privy. Awaiting account setup and a verified owner-only encrypted import route; live execution disabled.",
     "daily_buy_budget_usd": 30,
     "max_daily_entries": 15,
     "budget_timezone": "Asia/Kolkata",
     "budget_status": "Owner-authorized limits recorded; no live executor is enabled.",
-    "signing_setup_candidate": "Turnkey encrypted owner import plus non-root delegated API signer; not configured."
+    "signing_setup_candidate": "Privy encrypted owner import and restricted delegated signer; account setup pending."
   },
   "execution_feasibility": {
     "buy_quote_samples": 2,
