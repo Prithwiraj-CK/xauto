@@ -6,7 +6,8 @@ and a +10% price sell target remain the authorized requirements.
 
 ## Current state
 
-- Dashboard opened at https://dashboard.privy.io/; owner login required.
+- Owner logged in at https://dashboard.privy.io/. App credentials authenticated
+  by a live read-only wallet query on 29 November 2026. App has zero wallets.
 - Read-only `check.py` checks a configured wallet's public metadata against
   the exact Pump wallet ending noHL. It cannot import, sign, export, buy or sell.
 - No Privy wallet import, delegated signer or trade executor has been enabled.
@@ -25,7 +26,9 @@ PRIVY_WALLET_ID=PASTE_WALLET_ID_AFTER_IMPORT
 
 These are app credentials and public wallet metadata, never a wallet private key
 or seed. Do not paste secrets into chat. Do not log API responses or exceptions.
-Run `python3 pumpfun/signing/privy/check.py` after configuration.
+Run `python3 pumpfun/signing/privy/check.py` after configuration. With a blank
+wallet ID it looks up the exact Pump address; an empty result reports
+`awaiting_wallet_import`, never execution readiness.
 Its sanitized report is under ignored `pumpfun/data/privy-status.json`.
 
 ## Import and permissions remain gated

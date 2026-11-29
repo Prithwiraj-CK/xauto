@@ -9,6 +9,17 @@ spec.loader.exec_module(check)
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_empty_app_is_not_signing_ready(self):
+        result = check.discovery_report({'data': [], 'next_cursor': None})
+        self.assertTrue(result['authenticated'])
+        self.assertEqual(result['status'], 'awaiting_wallet_import')
+        self.assertFalse(result['live_trading_enabled'])
+
+    def test_duplicate_address_requires_explicit_selection(self):
+        wallet = {'address': check.EXPECTED_ADDRESS, 'chain_type': 'solana'}
+        result = check.discovery_report({'data': [wallet, wallet]})
+        self.assertEqual(result['error'], 'AMBIGUOUS_WALLET_LOOKUP')
+
     def test_other_wallet_cannot_pass(self):
         result = check.wallet_report({'address': 'another-wallet', 'chain_type': 'solana'})
         self.assertEqual(result['status'], 'blocked')

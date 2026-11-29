@@ -7,6 +7,7 @@ import re
 import stat
 import urllib.error
 import urllib.request
+import urllib.parse
 from datetime import datetime, timezone
 
 EXPECTED_ADDRESS = '6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL'
@@ -34,11 +35,15 @@ def credentials(path):
         if name.strip() in values:
             raise ValueError('DUPLICATE_CREDENTIAL_FIELD')
         values[name.strip()] = value
-    for key in allowed:
+    for key in ['PRIVY_APP_ID', 'PRIVY_APP_SECRET']:
         if not values.get(key) or values[key].startswith('PASTE_'):
             raise ValueError('INCOMPLETE_CREDENTIALS')
-    if not re.fullmatch(r'[A-Za-z0-9_-]+', values['PRIVY_WALLET_ID']):
+    wallet_id = values.get('PRIVY_WALLET_ID', '')
+    if wallet_id.startswith('PASTE_'):
+        wallet_id = ''
+    if wallet_id and not re.fullmatch(r'[A-Za-z0-9_-]+', wallet_id):
         raise ValueError('INVALID_WALLET_ID')
+    values['PRIVY_WALLET_ID'] = wallet_id
     return values
 
 
@@ -60,6 +65,22 @@ def wallet_report(wallet):
     }
 
 
+def discovery_report(body):
+    rows = body.get('data')
+    if not isinstance(rows, list):
+        raise ValueError('INVALID_API_RESPONSE')
+    matches = [w for w in rows if w.get('address') == EXPECTED_ADDRESS
+               and w.get('chain_type') == 'solana' and not w.get('archived_at')]
+    # Do not guess an identity when duplicates or unexamined pages exist.
+    if len(matches) > 1 or body.get('next_cursor'):
+        return {'authenticated': True, 'status': 'blocked', 'error': 'AMBIGUOUS_WALLET_LOOKUP'}
+    if matches:
+        return wallet_report(matches[0])
+    return {'authenticated': True, 'wallet_address_matches': False,
+            'status': 'awaiting_wallet_import', 'signing_enabled': False,
+            'live_trading_enabled': False}
+
+
 def main():
     report = {'checked_at': datetime.now(timezone.utc).isoformat(),
               'authenticated': False, 'status': 'blocked',
@@ -67,9 +88,14 @@ def main():
     try:
         values = credentials(CONFIG)
         auth = base64.b64encode((values['PRIVY_APP_ID'] + ':' + values['PRIVY_APP_SECRET']).encode()).decode()
+        wallet_id = values['PRIVY_WALLET_ID']
+        endpoint = ('/v1/wallets/' + wallet_id if wallet_id else
+                    '/v1/wallets?' + urllib.parse.urlencode({
+                        'address': EXPECTED_ADDRESS, 'chain_type': 'solana', 'limit': 100}))
         request = urllib.request.Request(
-            'https://api.privy.io/v1/wallets/' + values['PRIVY_WALLET_ID'],
-            headers={'Authorization': 'Basic ' + auth, 'privy-app-id': values['PRIVY_APP_ID']},
+            'https://api.privy.io' + endpoint,
+            headers={'Authorization': 'Basic ' + auth, 'privy-app-id': values['PRIVY_APP_ID'],
+                     'User-Agent': 'sinclair-privy-setup/1.0'},
             method='GET')
         # Never redirect an authenticated request to another destination.
         class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -77,7 +103,7 @@ def main():
                 return None
         with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as response:
             wallet = json.loads(response.read(1048576))
-        report.update(wallet_report(wallet))
+        report.update(wallet_report(wallet) if wallet_id else discovery_report(wallet))
     except ValueError as error:
         safe = {'UNSAFE_CREDENTIAL_FILE', 'INSECURE_CREDENTIAL_PERMISSIONS',
                 'UNEXPECTED_CREDENTIAL_FIELD', 'DUPLICATE_CREDENTIAL_FIELD',
@@ -96,7 +122,7 @@ def main():
         json.dump(report, stream, indent=2)
         stream.write('\n')
     print(json.dumps(report))
-    return 0 if report['status'] == 'wallet_metadata_verified' else 1
+    return 0 if report['status'] in {'wallet_metadata_verified', 'awaiting_wallet_import'} else 1
 
 
 if __name__ == '__main__':
