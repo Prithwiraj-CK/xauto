@@ -10,7 +10,10 @@ and a +10% price sell target remain the authorized requirements.
   by a live read-only wallet query on 29 November 2026. App has zero wallets.
 - Read-only `check.py` checks a configured wallet's public metadata against
   the exact Pump wallet ending noHL. It cannot import, sign, export, buy or sell.
-- No Privy wallet import, delegated signer or trade executor has been enabled.
+- Browser-encrypted import helper is implemented. A real HPKE channel and
+  deny-all setup policy were verified through Privy on 29 November 2026.
+  Owner input and actual import are still pending. No delegated signer or
+  trade executor has been enabled.
 - Existing Turnkey import-only restrictions remain in place; no paid plan chosen.
 
 ## Credentials
@@ -36,7 +39,11 @@ Its sanitized report is under ignored `pumpfun/data/privy-status.json`.
 Privy documents an HPKE init/encrypt/submit import route. Plaintext wallet keys
 must never pass through our backend, files, logs or agent tools. The documented
 Node import method accepts a plaintext key and is therefore excluded here.
-A suitable owner-only encrypted import surface must be verified before import.
+The owner approved the local browser-encrypted import page on 29 November 2026.
+The key-entry frame is isolated on loopback port 8790; its CSP blocks network
+requests. The parent on port 8789 receives only ciphertext via origin-checked
+postMessage. The bridge accepts only canonical HPKE ciphertext/encapsulated-key
+fields and fixes the destination address and deny-all policy server-side.
 The user performs secret entry without agent inspection. Do not create a new
 funded address or silently change the linked wallet.
 
@@ -61,3 +68,29 @@ signing providers alone does not complete the automation.
 - [Delegation](https://docs.privy.io/controls/common-use-cases/delegation)
 - [Solana policy examples and ALT limits](https://docs.privy.io/controls/policies/example-policies/solana)
 - [Wallet metadata endpoint](https://docs.privy.io/api-reference/wallets/get)
+
+## Running the encrypted import helper
+
+From this directory run `npm ci --ignore-scripts`, then `node import-server.mjs`.
+Open http://127.0.0.1:8789/. The owner enters the 64-byte base58 Solana key
+inside the isolated field, clicks **Encrypt in this browser**, then
+**Import encrypted wallet**. Never inspect the filled frame, screenshots,
+clipboard or browser storage. Check only the public receipt and Privy metadata
+after owner completion. This is a custom local UI, not a Privy-hosted key-entry
+form. Browser memory and installed extensions remain part of the trust boundary.
+
+Preparing creates a deny-all Solana policy and requests a temporary HPKE public
+key. The policy is re-read before submission; imported wallet metadata is
+independently fetched after submission. The app secret retains configuration
+authority; a separate owner/delegated control model is not configured yet.
+
+Receipt: `~/.config/sinclair-call-desk/privy-import-status.json` (public metadata
+only). A previous attempt blocks startup retries pending inspection. Uncertain
+submissions are never automatically retried. Channels expire after 10 minutes.
+No wallet ID is written into the credentials file automatically.
+
+Validation: 5 Node tests cover HPKE round-trip with a synthetic key, wrong-wallet
+rejection, ciphertext payload shape, cross-origin/CSRF rejection, and strict
+deny-policy matching. Six Python account-check tests also pass. Local routes
+and the blank browser page were checked. The owner's real import is untested
+until completed and independently verified.
