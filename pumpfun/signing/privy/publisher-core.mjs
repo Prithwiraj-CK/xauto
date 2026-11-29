@@ -1,0 +1,112 @@
+// Social publishing only. No wallet signing, buying, selling or internal Pump API.
+import {DatabaseSync} from 'node:sqlite';
+export const ACCOUNT='Sinclair6969';
+export const PUMP_WALLET='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
+export const normalize=text=>text.replace(/\s+/g,' ').trim();
+export function validTask(task){
+ if(!task||!/^\w[\w-]{0,199}$/.test(task.signal_id)||!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(task.mint))throw Error('INVALID_PUBLICATION_TASK');
+ if(typeof task.draft!=='string'||task.draft.length>2000||!normalize(task.draft)||!task.draft.includes('Source: https://pump.fun/profile/')||!task.draft.includes('https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id))throw Error('SOURCE_ATTRIBUTION_REQUIRED');
+ return task;
+}
+export function verifiedUrl(href,mint){
+ const u=new URL(href,'https://pump.fun');
+ if(u.origin!=='https://pump.fun'||u.pathname!=='/coin/'+mint||! /^[0-9a-f-]{36}$/i.test(u.searchParams.get('highlight_callout')||''))throw Error('UNVERIFIED_PUBLICATION_URL');
+ return u.href;
+}
+export function receiptUrl(evidence,task){
+ validTask(task);
+ const source=task.draft.split('\n').find(line=>line.startsWith('Source: ')).slice(8);
+ const urls=evidence.links.map(l=>{try{return new URL(l.href,'https://pump.fun').href;}catch{return '';}});
+ const sourceCall='https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id;
+ if(!normalize(evidence.text).includes(normalize(task.draft.split('\n')[0]))||!urls.includes(source)||!urls.includes(sourceCall))throw Error('UNVERIFIED_PUBLICATION_CONTENT');
+ const own=[...new Set(evidence.links.filter(l=>l.name==="Open "+ACCOUNT+"'s callout").map(l=>verifiedUrl(l.href,task.mint)).filter(url=>new URL(url).searchParams.get('highlight_callout')!==task.signal_id))];
+ if(own.length!==1)throw Error('UNVERIFIED_PUBLICATION_RECEIPT');return own[0];
+}
+export class PublicationQueue{
+ constructor(path){
+  this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=10000');
+  this.db.exec(`CREATE TABLE IF NOT EXISTS pump_publisher_attempts(signal_id TEXT PRIMARY KEY,state TEXT NOT NULL,started_at REAL NOT NULL,updated_at REAL NOT NULL,url TEXT,error TEXT)`);
+ }
+ claim(now=Date.now()/1000){
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   // A pending post is eligible only while its confirmed position is still open.
+   // A prior attempt is never claimed again, including after a lost UI response.
+   const row=this.db.prepare(`SELECT t.* FROM pump_publication_tasks t JOIN live_positions p ON p.signal_id=t.signal_id
+    WHERE t.state='awaiting_publisher' AND p.state='open' AND p.entry_signature IS NOT NULL
+    AND NOT EXISTS(SELECT 1 FROM pump_publisher_attempts a WHERE a.signal_id=t.signal_id)
+    ORDER BY t.created_at LIMIT 1`).get();
+   if(row){
+    validTask(row);
+    this.db.prepare('INSERT INTO pump_publisher_attempts VALUES (?,?,?,?,NULL,NULL)').run(row.signal_id,'preparing',now,now);
+    this.db.prepare("UPDATE pump_publication_tasks SET state='preparing' WHERE signal_id=?").run(row.signal_id);
+   }
+   this.db.exec('COMMIT');return row;
+  }catch(e){this.db.exec('ROLLBACK');throw e;}
+ }
+ positionOpen(id){return this.db.prepare("SELECT 1 FROM live_positions WHERE signal_id=? AND state='open'").get(id)!==undefined;}
+ hasUnresolved(){return this.db.prepare("SELECT 1 FROM pump_publisher_attempts WHERE state!='published' LIMIT 1").get()!==undefined;}
+ submitting(id){
+  if(!this.positionOpen(id))throw Error('POSITION_NO_LONGER_OPEN');
+  const r=this.db.prepare("UPDATE pump_publisher_attempts SET state='submitting',updated_at=? WHERE signal_id=? AND state='preparing'").run(Date.now()/1000,id);
+  if(r.changes!==1)throw Error('PUBLICATION_ALREADY_ATTEMPTED');
+  this.db.prepare("UPDATE pump_publication_tasks SET state='submitting' WHERE signal_id=?").run(id);
+ }
+ finish(task,url){
+  const verified=verifiedUrl(url,task.mint);this.db.exec('BEGIN IMMEDIATE');
+  try{
+   const result=this.db.prepare("UPDATE pump_publisher_attempts SET state='published',url=?,updated_at=? WHERE signal_id=? AND state='submitting'").run(verified,Date.now()/1000,task.signal_id);
+   if(result.changes!==1)throw Error('NO_SUBMISSION_TO_VERIFY');
+   this.db.prepare("UPDATE pump_publication_tasks SET state='published',published_url=? WHERE signal_id=?").run(verified,task.signal_id);
+   this.db.exec('COMMIT');return verified;
+  }catch(e){this.db.exec('ROLLBACK');throw e;}
+ }
+ fail(id,error){
+  const prior=this.db.prepare('SELECT state FROM pump_publisher_attempts WHERE signal_id=?').get(id);
+  const state=prior?.state==='submitting'?'uncertain':'blocked';
+  const safe=/^[A-Z_]+$/.test(error)?error:'PUBLISHER_UI_FAILURE';
+  this.db.prepare('UPDATE pump_publisher_attempts SET state=?,error=?,updated_at=? WHERE signal_id=?').run(state,safe,Date.now()/1000,id);
+  this.db.prepare('UPDATE pump_publication_tasks SET state=? WHERE signal_id=?').run(state,id);
+ }
+ close(){this.db.close();}
+}
+export async function accountVerified(page){
+ const profile=page.getByRole('link',{name:'View profile',exact:true});
+ return await profile.count()===1&&await profile.getAttribute('href')==='/profile/'+ACCOUNT;
+}
+export async function publishTask(page,task,queue){
+ validTask(task);
+ await page.goto('https://pump.fun/coin/'+task.mint,{waitUntil:'domcontentloaded'});
+ await page.getByRole('link',{name:'View profile',exact:true}).waitFor({timeout:20000});
+ if(!await accountVerified(page))throw Error('WRONG_PUMP_ACCOUNT');
+ // Check the mint displayed by the coin header, not chart/portfolio text.
+ const coinExplorer=page.locator('a[href="https://solscan.io/account/'+task.mint+'"]');
+ await coinExplorer.waitFor({timeout:10000});
+ if(await coinExplorer.count()!==1)throw Error('WRONG_COIN_PAGE');
+ await page.getByRole('button',{name:'Create',exact:true}).click();
+ await page.getByRole('menuitem',{name:'Callout',exact:true}).click();
+ const dialog=page.getByRole('dialog');
+ const text=await dialog.innerText();
+ if(text.includes('Posting a callout requires holding'))throw Error('HOLDING_NOT_ELIGIBLE');
+ await dialog.getByRole('textbox',{name:'Create a callout and alert your followers',exact:true}).fill(task.draft);
+ const submit=dialog.getByRole('button',{name:/^Call \$/});
+ if(!await submit.isEnabled())throw Error('CALL_BUTTON_DISABLED');
+ if(!await accountVerified(page))throw Error('WRONG_PUMP_ACCOUNT');
+ queue.submitting(task.signal_id); // Durable before the only submit click.
+ await submit.click();
+ await dialog.waitFor({state:'hidden',timeout:20000});
+ await page.goto('https://pump.fun/profile/'+ACCOUNT,{waitUntil:'domcontentloaded'});
+ // A closed composer or success toast alone is not publication evidence.
+ const articles=page.getByRole('article').filter({hasText:task.draft.split('\n')[0]});
+ await articles.first().waitFor({timeout:20000});
+ const matching=[];
+ for(let i=0;i<await articles.count();i++){
+  const article=articles.nth(i),expand=article.getByRole('button',{name:'Show more',exact:true});
+  if(await expand.count()===1)await expand.click();
+  const evidence={text:await article.innerText(),links:await article.locator('a[href]').evaluateAll(nodes=>nodes.map(n=>({href:n.getAttribute('href'),name:n.getAttribute('aria-label')})))};
+  try{matching.push(receiptUrl(evidence,task));}catch{}
+ }
+ const receipts=[...new Set(matching)];
+ if(receipts.length!==1)throw Error('UNVERIFIED_PUBLICATION_RECEIPT');
+ return queue.finish(task,receipts[0]);
+}

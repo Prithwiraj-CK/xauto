@@ -1,4 +1,4 @@
-# Privy migration — setup only
+# Privy signing and owner setup
 
 Owner selected Privy on 29 November 2026. Live trading stays disabled.
 Pump-only calls, $2 entries, $30 gross buys / 15 entries per IST day,
@@ -57,8 +57,9 @@ signer, export permission or policy-management permission is authorized.
 
 Before live execution: enforce durable daily budget reservations, deduplication,
 uncertain-transaction reconciliation, current $2 sizing, transaction validation,
-and sell monitoring. Pump automatic publishing remains unimplemented. Switching
-signing providers alone does not complete the automation.
+and sell monitoring. A browser publisher is implemented and fixture-tested;
+actual Pump submission remains unverified. Switching signing providers alone
+does not complete live verification.
 
 ## Sources checked 29 November 2026
 
@@ -177,10 +178,35 @@ Do not archive, delete, or weaken the original wallet as a workaround.
 ## Current activation blockers
 
 The owner requested live activation after the repair. Ownership is resolved;
-the remaining work is a reviewed restricted signer policy and wallet delegation,
-a verified execution submission path, and a functioning Pump call publisher.
+the remaining owner steps are review of the staged restricted policy, wallet
+delegation, dedicated publisher login and first real execution/publication verification.
 The current worker intentionally refuses to start without publisher readiness.
 The documented Pump public API currently offers read scopes, not callout writes.
 No provider grant, signed financial transaction, live activation file, or live
 worker was created as part of the repair. Final financial activation belongs
 to the owner; do not mark the publisher ready to bypass the start check.
+
+## Publisher and owner launcher — 29 November 2026
+
+`publisher-core.mjs` and `pump-publisher.mjs` implement a dedicated-profile
+Chrome publisher for owner operation. Only chain-confirmed open-position tasks
+are eligible. It checks the logged-in account, holding gate and unique source
+link. An own-account permalink plus source content is required for completion.
+Lost submissions are uncertain, not automatically retried. A stopped/failed
+publisher gates new buys; sell monitoring is independent. Verified receipts
+feed the dashboard, prospective paper ledger and Discord outbox.
+
+`policy-candidate.mjs` trims the authoritative IDL and generates the explicit
+review candidate. Privy accepted the schema and its returned semantic content
+was verified. The candidate was not attached. `policy-compatibility.mjs` blocks
+ALT-loaded critical accounts and unsupported route variants before signing.
+The provider reorders rules; policy comparison ignores that ordering and
+generated IDs while preserving IDL account/type order.
+
+`owner-setup.mjs` offers read-only status, an explicit owner-operated reviewed
+grant, and separate owner-operated live activation. The interactive
+`Start Pump Trading.command` never supplies GRANT or START itself. Actual
+signing, execution, public submission and target exit remain unverified.
+Application-only spending and destination constraints are explained in
+[the owner setup guide](../../LIVE_SETUP.md). No grant/start mode was run by
+the agent.

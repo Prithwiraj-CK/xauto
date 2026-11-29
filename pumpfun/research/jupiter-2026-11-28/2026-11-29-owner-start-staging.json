@@ -1,0 +1,32 @@
+{
+  "at": "2026-11-29T15:18:55.274062+00:00",
+  "scope": "staged owner-operated software; no automated live trade or public call submitted",
+  "tests": {
+    "node": 28,
+    "python_workflow": 33,
+    "python_account_checks": 6,
+    "total": 67
+  },
+  "unsigned_preview": {
+    "at": "2026-11-29T15:14:56.975Z",
+    "phase": "preview_validated",
+    "input_usd": 1.9999999584777624,
+    "route": "routeV2",
+    "lookup_tables_resolved": 4,
+    "reviewed_policy_static_addresses_compatible": true,
+    "signed": false,
+    "submitted": false
+  },
+  "privy_policy": {
+    "schema_accepted": true,
+    "review_content_verified": true,
+    "attached_to_wallet": false,
+    "provider_budget_enforcement": false
+  },
+  "operator_launcher_installed": true,
+  "live_authorization_exists": false,
+  "live_jobs": 0,
+  "live_positions": 0,
+  "monitor_sources": 7,
+  "latest_source_check_utc": "2026-11-29T15:18:41.430846+00:00"
+}

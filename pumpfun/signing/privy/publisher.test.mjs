@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {DatabaseSync} from 'node:sqlite';
+import {PublicationQueue,validTask,verifiedUrl,accountVerified,receiptUrl} from './publisher-core.mjs';
+const mint='6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump';
+const id='11111111-1111-4111-8111-111111111111';
+const url='https://pump.fun/coin/'+mint+'?highlight_callout='+id;
+const task={signal_id:id,mint,draft:'fixture caller called this.\nSource: https://pump.fun/profile/fixture\nCall: '+url};
+function fixture(){
+ const dir=mkdtempSync(join(tmpdir(),'publisher-fixture-')),path=join(dir,'db.sqlite3'),db=new DatabaseSync(path);
+ db.exec(`CREATE TABLE live_positions(signal_id TEXT PRIMARY KEY,state TEXT,entry_signature TEXT);
+ CREATE TABLE pump_publication_tasks(signal_id TEXT PRIMARY KEY,mint TEXT,draft TEXT,state TEXT,created_at REAL,published_url TEXT);`);
+ db.prepare('INSERT INTO live_positions VALUES (?,?,?)').run(id,'open','fixture-confirmed-signature');
+ db.prepare('INSERT INTO pump_publication_tasks VALUES (?,?,?,?,?,NULL)').run(id,mint,task.draft,'awaiting_publisher',1);db.close();
+ const q=new PublicationQueue(path);return {q,cleanup(){q.close();rmSync(dir,{recursive:true,force:true});}};
+}
+test('public source call must be attributed and individually identified',()=>{
+ assert.equal(validTask(task),task);
+ assert.throws(()=>validTask({...task,draft:'we found this gem'}),/SOURCE_ATTRIBUTION/);
+ assert.throws(()=>validTask({...task,draft:task.draft.replace(id,'another-call')}),/SOURCE_ATTRIBUTION/);
+});
+test('publication receipt must identify this mint on Pump, not another URL',()=>{
+ assert.equal(verifiedUrl(url,mint),url);
+ for(const href of [url.replace('pump.fun','evil.example'),url.replace(mint,'othermint'),'https://pump.fun/profile/Sinclair6969'])assert.throws(()=>verifiedUrl(href,mint),/UNVERIFIED_PUBLICATION_URL/);
+});
+test('only confirmed, still-open positions may reach the composer',()=>{
+ const {q,cleanup}=fixture();try{
+  q.db.prepare("UPDATE live_positions SET entry_signature=NULL").run();assert.equal(q.claim(),undefined);
+  q.db.prepare("UPDATE live_positions SET entry_signature='confirmed',state='closed'").run();assert.equal(q.claim(),undefined);
+  q.db.prepare("UPDATE live_positions SET state='open'").run();assert.equal(q.claim().signal_id,id);
+ }finally{cleanup();}
+});
+test('interrupted or uncertain posts are never blindly retried',()=>{
+ const {q,cleanup}=fixture();try{
+  q.claim();assert.equal(q.claim(),undefined);q.submitting(id);q.fail(id,'NETWORK_TIMEOUT');
+  assert.equal(q.db.prepare('SELECT state FROM pump_publication_tasks').get().state,'uncertain');
+  assert.equal(q.hasUnresolved(),true);
+  assert.equal(q.claim(),undefined);
+ }finally{cleanup();}
+});
+test('closing a position before submit cancels the post; confirmation needs a receipt',()=>{
+ const {q,cleanup}=fixture();try{
+  q.claim();q.db.prepare("UPDATE live_positions SET state='closed'").run();assert.throws(()=>q.submitting(id),/POSITION_NO_LONGER_OPEN/);
+  assert.throws(()=>q.finish(task,url),/NO_SUBMISSION/);
+  q.db.prepare("UPDATE live_positions SET state='open'").run();q.submitting(id);assert.equal(q.finish(task,url),url);
+  assert.equal(q.db.prepare('SELECT state FROM pump_publication_tasks').get().state,'published');
+ }finally{cleanup();}
+});
+test('wrong account or missing login never qualifies for publishing',async()=>{
+ const fake=(href,count=1)=>({getByRole:()=>({count:async()=>count,getAttribute:async()=>href})});
+ assert.equal(await accountVerified(fake('/profile/Sinclair6969')),true);
+ assert.equal(await accountVerified(fake('/profile/someoneelse')),false);
+ assert.equal(await accountVerified(fake(null,0)),false);
+});
+test('shortened rendered links are verified by href; a source call is never our publication receipt',()=>{
+ const published=url.replace(id,'22222222-2222-4222-8222-222222222222');
+ const evidence={text:'fixture caller called this. Source: pump.fun/profile/fi… Call: pump.fun/coin/6ai…',links:[
+  {href:'https://pump.fun/profile/fixture',name:null},{href:url,name:null},{href:published,name:"Open Sinclair6969's callout"}]};
+ assert.equal(receiptUrl(evidence,task),published);
+ assert.throws(()=>receiptUrl({...evidence,links:evidence.links.slice(0,2)},task),/UNVERIFIED_PUBLICATION_RECEIPT/);
+ assert.throws(()=>receiptUrl({...evidence,links:evidence.links.slice(1)},task),/UNVERIFIED_PUBLICATION_CONTENT/);
+});

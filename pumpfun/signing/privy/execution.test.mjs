@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {PublicKey,TransactionInstruction,SystemProgram,TransactionMessage,VersionedTransaction} from '@solana/web3.js';
+import {PublicKey,TransactionInstruction,SystemProgram,TransactionMessage,VersionedTransaction,AddressLookupTableAccount} from '@solana/web3.js';
 import {TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID,getAssociatedTokenAddressSync} from '@solana/spl-token';
 import {decodeRoute} from './route-decoder.mjs';
 import {validateRouteInstruction,validateInstructions,WALLET,SOL,JUP} from './validate-transaction.mjs';
-import {executeValidatedOrder,verifyRuntimeAccess,reconcileSignature} from './transport.mjs';
+import {executeValidatedOrder,verifyRuntimeAccess,reconcileSignature,policyFingerprint} from './transport.mjs';
 import {prepareTwoDollarBuy,preparePositionSell,USDC} from './orders.mjs';
+import {assertPolicyCompatible} from './policy-compatibility.mjs';
 
 const mint='6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump';
 const wallet=new PublicKey(WALLET),input=getAssociatedTokenAddressSync(new PublicKey(SOL),wallet),output=getAssociatedTokenAddressSync(new PublicKey(mint),wallet,false,TOKEN_2022_PROGRAM_ID);
@@ -49,7 +50,7 @@ test('failed signing is uncertain and cannot be retried automatically',async()=>
  const directory=mkdtempSync(join(tmpdir(),'sinclair-journal-'));let attempted=0;
  const unsigned=new VersionedTransaction(new TransactionMessage({payerKey:wallet,recentBlockhash:'11111111111111111111111111111111',instructions:[]}).compileToV0Message());
  const input={allowLive:true,jobId:'test',journalDirectory:directory,quotedAt:Date.now(),order:{transaction:Buffer.from(unsigned.serialize()).toString('base64'),requestId:'fixture'},contract:{}};
- const deps={credentials:{},verifyAccess:async()=>{},validate:async()=>({validated:true}),sign:async()=>{attempted++;throw Error('NETWORK_TIMEOUT')}};
+ const deps={credentials:{},verifyAccess:async()=>{},validate:async()=>({validated:true}),policyCompatible:()=>true,sign:async()=>{attempted++;throw Error('NETWORK_TIMEOUT')}};
  try{const result=await executeValidatedOrder(input,deps);assert.equal(result.phase,'uncertain');assert.equal(result.automatic_retry_allowed,false);await assert.rejects(executeValidatedOrder(input,deps),/EEXIST/);assert.equal(attempted,1);}finally{rmSync(directory,{recursive:true,force:true});}
 });
 test('Jupiter response alone never supplies chain confirmation',async()=>{
@@ -69,4 +70,23 @@ test('sell quote uses the position amount instead of the whole wallet balance',a
  let requested;
  const fetcher=async url=>{const p=new URL(url).searchParams;requested=p.get('amount');return {ok:true,json:async()=>({inputMint:mint,outputMint:SOL,inAmount:requested,outAmount:'123',transaction:'unsigned-fixture',taker:WALLET,requestId:'fixture'})};};
  const result=await preparePositionSell(mint,'47',{fetcher});assert.equal(requested,'47');assert.equal(result.contract.amount,'47');
+});
+test('publisher failure blocks new signing for buys without blocking verified sell access',async()=>{
+ const policy={owner_id:'owner',rules:['exportPrivateKey','exportSeedPhrase','signMessage'].map(method=>({method,action:'DENY',conditions:[]}))};
+ const authorization={version:1,wallet:WALLET,live_authorized:true,wallet_id:'wallet-id',owner_quorum_id:'owner',signer_quorum_id:'signer',signer_policy_id:'policy',signer_policy_fingerprint:policyFingerprint(policy),runtime_root:'/fixture'};
+ const credentials={PRIVY_WALLET_ID:'wallet-id',PRIVY_SIGNER_QUORUM_ID:'signer',PRIVY_APP_ID:'fixture',PRIVY_APP_SECRET:'not-a-real-secret'};
+ const wallet={address:WALLET,owner_id:'owner',chain_type:'solana',additional_signers:[{signer_id:'signer',override_policy_ids:['policy']}]};
+ const fetcher=async url=>({ok:true,json:async()=>url.includes('/policies/')?policy:wallet});
+ let reads=0;const readPublisher=()=>{reads++;return {ready:false,checked_at:Date.now()/1000};};
+ await assert.rejects(verifyRuntimeAccess(credentials,authorization,{fetcher,readPublisher}),/PUMP_PUBLISHER_NOT_READY/);
+ assert.equal(reads,1);
+ const result=await verifyRuntimeAccess(credentials,authorization,{fetcher,readPublisher,requirePublisher:false});
+ assert.equal(result.signer_policy_verified,true);assert.equal(reads,1);
+});
+test('reviewed policy rejects ALT-loaded critical accounts before signing',()=>{
+ const message=tables=>new TransactionMessage({payerKey:wallet,recentBlockhash:'11111111111111111111111111111111',instructions:[route(keys)]}).compileToV0Message(tables);
+ const encode=m=>Buffer.from(new VersionedTransaction(m).serialize()).toString('base64');
+ assert.equal(assertPolicyCompatible(encode(message([])),'buy'),true);
+ const table=new AddressLookupTableAccount({key:new PublicKey(mint),state:{deactivationSlot:18446744073709551615n,lastExtendedSlot:0,lastExtendedSlotStartIndex:0,authority:undefined,addresses:[input]}});
+ assert.throws(()=>assertPolicyCompatible(encode(message([table])),'buy'),/POLICY_ADDRESS_NOT_STATIC/);
 });

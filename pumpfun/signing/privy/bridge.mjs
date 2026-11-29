@@ -5,6 +5,7 @@ import {homedir} from 'node:os';
 import {prepareTwoDollarBuy,preparePositionSell} from './orders.mjs';
 import {executeValidatedOrder,reconcileSignature,loadCredentialFile} from './transport.mjs';
 import {validateTransaction} from './validate-transaction.mjs';
+import {assertPolicyCompatible} from './policy-compatibility.mjs';
 import {DatabaseSync} from 'node:sqlite';
 let result;
 try{
@@ -17,7 +18,8 @@ try{
   result=await reconcileSignature(request.signature);
  }else if(request.action==='preview-buy'){
   const prepared=await prepareTwoDollarBuy(request.mint),validation=await validateTransaction(prepared.order,prepared.contract);delete validation.transaction;
-  result={phase:'preview_validated',input_usd:prepared.order.inUsdValue,...validation,signed:false,submitted:false};
+  let policyCompatible=false;try{policyCompatible=assertPolicyCompatible(prepared.order.transaction,'buy');}catch{}
+  result={phase:'preview_validated',input_usd:prepared.order.inUsdValue,...validation,reviewed_policy_static_addresses_compatible:policyCompatible,signed:false,submitted:false};
  }else if(['execute-buy','execute-sell'].includes(request.action)){
   if(request.owner_started_live!==true)throw Error('LIVE_EXECUTION_DISABLED');
   const authorization=JSON.parse(readFileSync(join(homedir(),'.config/sinclair-call-desk/privy-live-authorization.json'),'utf8'));

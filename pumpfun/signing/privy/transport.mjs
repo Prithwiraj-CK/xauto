@@ -9,9 +9,18 @@ import {VersionedTransaction,PublicKey,Connection} from '@solana/web3.js';
 import {ed25519} from '@noble/curves/ed25519.js';
 import {base58} from '@scure/base';
 import {validateTransaction,WALLET} from './validate-transaction.mjs';
+import {assertPolicyCompatible} from './policy-compatibility.mjs';
 const DIR=join(homedir(),'.config/sinclair-call-desk');
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 export const fingerprint=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+// Provider rule IDs and ordering are not authorization semantics. Preserve IDL
+// account/argument order, but compare unordered rules/conditions consistently.
+export function policyShape(policy){
+ const sorted=items=>items.sort((a,b)=>fingerprint(a).localeCompare(fingerprint(b)));
+ return {version:policy.version,name:policy.name,chain_type:policy.chain_type,
+  rules:sorted(policy.rules.map(r=>({name:r.name,method:r.method,action:r.action,conditions:sorted(r.conditions.map(c=>({...c})))})))};
+}
+export const policyFingerprint=policy=>fingerprint({owner_id:policy.owner_id,...policyShape(policy)});
 export function loadCredentialFile(path,allowed){
  const stat=lstatSync(path);if(!stat.isFile()||stat.isSymbolicLink()||stat.uid!==process.getuid()||(stat.mode&0o077))throw Error('UNSAFE_CREDENTIAL_FILE');
  const values={};for(const raw of readFileSync(path,'utf8').split(/\r?\n/)){
@@ -35,15 +44,19 @@ async function provider(credentials,path,body,authorize=false,idempotency=random
  const r=await fetcher(url,{method,headers,body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(20000)});
  if(!r.ok){const e=Error('PRIVY_REQUEST_REJECTED');e.http_status=r.status;throw e;}return r.json();
 }
-export async function verifyRuntimeAccess(credentials,authorization,{fetcher=fetch}={}){
+export async function verifyRuntimeAccess(credentials,authorization,{fetcher=fetch,requirePublisher=true,readPublisher=()=>JSON.parse(readFileSync(join(DIR,'pump-publisher-readiness.json'),'utf8'))}={}){
  if(authorization?.version!==1||authorization.wallet!==WALLET||authorization.live_authorized!==true||authorization.wallet_id!==credentials.PRIVY_WALLET_ID||authorization.signer_quorum_id!==credentials.PRIVY_SIGNER_QUORUM_ID||!authorization.owner_quorum_id||authorization.owner_quorum_id===authorization.signer_quorum_id)throw Error('OWNER_ACTIVATION_REQUIRED');
  const wallet=await provider(credentials,'/v1/wallets/'+encodeURIComponent(credentials.PRIVY_WALLET_ID),undefined,false,undefined,fetcher);
  if(wallet.address!==WALLET||wallet.owner_id!==authorization.owner_quorum_id||wallet.chain_type!=='solana')throw Error('WALLET_OWNER_NOT_CONFIGURED');
  const signer=wallet.additional_signers?.find(s=>s.signer_id===authorization.signer_quorum_id);
  if(signer?.override_policy_ids?.length!==1||signer.override_policy_ids[0]!==authorization.signer_policy_id)throw Error('RESTRICTED_SIGNER_NOT_CONFIGURED');
  const policy=await provider(credentials,'/v1/policies/'+encodeURIComponent(authorization.signer_policy_id),undefined,false,undefined,fetcher);
- if(policy.owner_id!==authorization.owner_quorum_id||fingerprint(policy)!==authorization.signer_policy_fingerprint)throw Error('SIGNER_POLICY_CHANGED');
+ if(policy.owner_id!==authorization.owner_quorum_id||policyFingerprint(policy)!==authorization.signer_policy_fingerprint)throw Error('SIGNER_POLICY_CHANGED');
  for(const method of ['exportPrivateKey','exportSeedPhrase','signMessage'])if(!policy.rules?.some(r=>r.method===method&&r.action==='DENY'&&r.conditions.length===0))throw Error('MISSING_EXPLICIT_PERMISSION_DENIAL');
+ if(requirePublisher){
+  const publisher=readPublisher(),age=Date.now()/1000-publisher.checked_at;
+  if(!publisher.ready||publisher.mode!=='publisher_running'||publisher.account!=='Sinclair6969'||publisher.wallet!==WALLET||publisher.root!==authorization.runtime_root||!Number.isFinite(age)||age<0||age>30)throw Error('PUMP_PUBLISHER_NOT_READY');
+ }
  return {wallet_owner_verified:true,signer_policy_verified:true};
 }
 export async function executeValidatedOrder({order,contract,quotedAt,jobId,journalDirectory,allowLive=false,authorization},dependencies={}){
@@ -51,9 +64,10 @@ export async function executeValidatedOrder({order,contract,quotedAt,jobId,journ
  if(!allowLive)throw Error('LIVE_EXECUTION_DISABLED');
  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(jobId??''))throw Error('INVALID_JOB_ID');
  const credentials=dependencies.credentials??loadRuntimeCredentials();
- await (dependencies.verifyAccess??verifyRuntimeAccess)(credentials,authorization);
+ await (dependencies.verifyAccess??verifyRuntimeAccess)(credentials,authorization,{requirePublisher:contract.side==='buy'});
  const validation=await (dependencies.validate??validateTransaction)(order,contract);
  if(!validation.validated||Date.now()-quotedAt>10000||Date.now()<quotedAt)throw Error('QUOTE_EXPIRED_AFTER_VALIDATION');
+ (dependencies.policyCompatible??assertPolicyCompatible)(order.transaction,contract.side);
  if(contract.side==='buy'){
   const sourceAt=Date.parse(contract.sourceCreatedAt),armedAt=Date.parse(contract.armedAt),age=Date.now()-sourceAt;
   if(!Number.isFinite(sourceAt)||!Number.isFinite(armedAt)||sourceAt<armedAt||age<0||age>300000)throw Error('SOURCE_EXPIRED_BEFORE_SIGNING');

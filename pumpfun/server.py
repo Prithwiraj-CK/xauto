@@ -61,7 +61,7 @@ def source_cycle():
      except ValueError:continue
      fresh=created>=start_ts and 0<=now-created<=CONFIG['max_new_call_age_seconds']
      cap=row.get('calledOutAtMcap');capstr=f'${cap:,.0f}' if isinstance(cap,(int,float)) else 'an unverified market cap'
-     draft=f"{source['name']} just called this on Pump.fun at {capstr}. keeping it on watch.\n\n{row['mint']}\nSource: {source['profile']}"
+     draft=f"{source['name']} called this on Pump.fun at {capstr}.\n\n{row['mint']}\nSource: {source['profile']}\nCall: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}"
      c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,'ready' if fresh else 'baseline',draft))
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
      notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nDraft with public shoutout:\n{signal['draft']}\n\nPublishing pending. Live buy/sell inactive. Requested plan: $2, +10% price target.")

@@ -9,17 +9,36 @@ from decimal import Decimal
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
 import time
 import urllib.request
 import notify
+from publication_ledger import record_verified
 from execution import Budget, Refused, eligible, target_reached
 
+os.umask(0o077)
 ROOT = Path(__file__).resolve().parent
 WALLET = '6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL'
 AUTH = Path.home() / '.config/sinclair-call-desk/privy-live-authorization.json'
+PUBLISHER = Path.home() / '.config/sinclair-call-desk/pump-publisher-readiness.json'
+
+
+def publisher_ready(root=ROOT, now=None, path=PUBLISHER):
+    """A stopped browser must stop new entries without stopping sell monitoring."""
+    now = time.time() if now is None else now
+    try:
+        record = json.loads(Path(path).read_text())
+        age = now - record['checked_at']
+        return (record.get('version') == 1 and record.get('ready') is True
+                and record.get('mode') == 'publisher_running'
+                and record.get('account') == 'Sinclair6969' and record.get('wallet') == WALLET
+                and Path(record['root']).resolve() == Path(root).resolve()
+                and 0 <= age <= 30)
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
 
 
 def bridge(request):
@@ -54,6 +73,10 @@ class Coordinator:
             ''')
 
     def entry(self, signal, now, authorization):
+        draft = signal.get('draft', '')
+        if ('Source: https://pump.fun/profile/' not in draft or
+                'https://pump.fun/coin/'+signal['mint']+'?highlight_callout='+signal['id'] not in draft):
+            raise Refused('ATTRIBUTED_PUBLICATION_DRAFT_REQUIRED')
         armed = datetime.fromisoformat(authorization['armed_at'].replace('Z','+00:00')).timestamp()
         self.budget.reserve(signal, now, armed)
         job_id = 'buy-'+hashlib.sha256(signal['id'].encode()).hexdigest()[:48]
@@ -80,6 +103,15 @@ class Coordinator:
             notify.enqueue(c,'entry-job:'+job_id,'Entry job · '+result.get('phase','unknown'),
                            'Source: '+str(signal.get('source','unknown'))+'\nMint: '+signal['mint']+'\nNo fill is claimed until chain confirmation.\nStatus: '+str(result.get('phase')))
         return result
+
+    def publication_reports(self):
+        with self.budget.connect() as c:
+            for task in c.execute("SELECT * FROM pump_publication_tasks WHERE state IN ('published','blocked','uncertain')").fetchall():
+                if task['state'] == 'published':
+                    record_verified(self.root, task)
+                notify.enqueue(c,'publication:'+task['signal_id']+':'+task['state'],
+                               'Pump publication · '+task['state'],
+                               'Mint: '+task['mint']+'\n'+(task['published_url'] or 'No verified publication URL. Inspect before retrying.')+'\n\n'+task['draft'])
 
     def reconcile(self, now):
         # Recover a known public signature if the child completed its durable
@@ -193,6 +225,11 @@ def main():
     coordinator=Coordinator()
     while True:
         now=time.time();coordinator.reconcile(now)
+        reports_ready=True
+        try:coordinator.publication_reports()
+        except Exception:
+            reports_ready=False
+            print(json.dumps({'phase':'publication_reporting_failed','new_entries_paused':True,'exits_continue':True}),flush=True)
         with coordinator.budget.connect() as c:
             positions=[dict(r) for r in c.execute("SELECT * FROM live_positions WHERE state='open'")]
         # Use the same sampled market price basis as the established plan.
@@ -205,9 +242,12 @@ def main():
                 pass  # Keep position and reservation intact; never invent a fill.
         with sqlite3.connect('file:'+str(ROOT/'data/ledger.sqlite3')+'?mode=ro',uri=True) as c:
             c.row_factory=sqlite3.Row;signals=[dict(r) for r in c.execute("SELECT * FROM signals WHERE status='ready' ORDER BY created_at")]
-        for signal in signals:
-            try:coordinator.entry(signal,time.time(),authorization)
-            except Refused:continue
+        # Exits above continue even when the social publisher disconnects.
+        if reports_ready and publisher_ready():
+            for signal in signals:
+                if not publisher_ready():break
+                try:coordinator.entry(signal,time.time(),authorization)
+                except Refused:continue
         notify.flush(coordinator.budget.connect)
         if args.once:return
         time.sleep(5)

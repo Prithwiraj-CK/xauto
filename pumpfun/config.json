@@ -91,14 +91,14 @@
   ],
   "pump_account": "Sinclair6969",
   "x_account": "SinClair_0000",
-  "publishing_status": "Pump-only calls. No X publishing or promotion. Pump auto-publishing remains unimplemented.",
+  "publishing_status": "Pump browser publisher implemented and fixture-tested; live publication not verified. Dedicated browser login and owner start pending. X publishing/promotion remain disabled.",
   "monitor_coverage": "Public profile position-linked callouts only; may omit calls. No instant-delivery guarantee.",
   "live_trade_plan": {
     "size_usd": 2,
     "take_profit_price_pct": 10,
     "stop_loss_pct": null,
     "enabled": false,
-    "status": "Repaired Privy wallet import verified with owner assigned and owner-authorized update working. Active credentials now target repaired app. Bot authorization key registered but not delegated; wallet retains deny-all. Restricted signer policy and Pump auto-publisher are not configured. No live worker enabled.",
+    "status": "Owner setup launcher, Pump browser publisher and entry heartbeat gate staged. Privy accepted the restricted policy schema; its content is verified but it is NOT attached. Wallet owner verified. No live worker started. Owner login, explicit delegation review and first live-cycle verification remain.",
     "daily_buy_budget_usd": 30,
     "max_daily_entries": 15,
     "budget_timezone": "Asia/Kolkata",
@@ -139,7 +139,11 @@
     "privy_owner_authorized_update_verified": true,
     "privy_owner_verified_at": "2026-11-29T14:41:21.807Z",
     "privy_repaired_app_active": true,
-    "pump_auto_publisher_implemented": false
+    "pump_auto_publisher_implemented": true,
+    "pump_auto_publisher_live_verified": false,
+    "privy_restricted_policy_schema_accepted": true,
+    "privy_restricted_policy_attached": false,
+    "operator_launcher_prepared": true
   },
   "publishing_channels": [
     "pump"

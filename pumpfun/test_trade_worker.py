@@ -5,7 +5,7 @@ import time
 import unittest
 from datetime import datetime, timezone
 from execution import Refused
-from trade_worker import Coordinator, WALLET
+from trade_worker import Coordinator, WALLET, publisher_ready
 
 
 class Pipeline(unittest.TestCase):
@@ -15,7 +15,8 @@ class Pipeline(unittest.TestCase):
             'order_economics':{'input_usd':2,'output_amount':'1000'}}
         self.coordinator=Coordinator(Path(self.temp.name),adapter=self.adapter)
         self.signal={'id':'fixture','mint':'synthetic-mint','source':'fixture-caller','status':'ready',
-            'created_at':datetime.fromtimestamp(self.now-.1,timezone.utc).isoformat(),'draft':'fixture caller called this; source link'}
+            'created_at':datetime.fromtimestamp(self.now-.1,timezone.utc).isoformat(),
+            'draft':'fixture caller called this.\nSource: https://pump.fun/profile/fixture\nCall: https://pump.fun/coin/synthetic-mint?highlight_callout=fixture'}
         self.auth={'armed_at':datetime.fromtimestamp(self.now-1,timezone.utc).isoformat()}
 
     def adapter(self,request):
@@ -83,6 +84,53 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(c.execute('SELECT count(*) FROM live_positions').fetchone()[0],1)
             self.assertEqual(c.execute('SELECT count(*) FROM pump_publication_tasks').fetchone()[0],1)
             self.assertEqual(c.execute('SELECT state FROM execution_jobs').fetchone()[0],'confirmed')
+
+    def test_publisher_heartbeat_rejects_stopped_stale_wrong_account_and_other_checkout(self):
+        path=Path(self.temp.name)/'publisher.json'
+        good={'version':1,'ready':True,'mode':'publisher_running','checked_at':self.now,
+              'account':'Sinclair6969','wallet':WALLET,'root':self.temp.name}
+        path.write_text(json.dumps(good))
+        self.assertTrue(publisher_ready(self.temp.name,self.now,path))
+        for changes in [{'ready':False},{'checked_at':self.now-31},{'checked_at':self.now+1},
+                        {'account':'another-user'},{'wallet':'another-wallet'},{'root':'/another-checkout'},
+                        {'mode':'check'}]:
+            path.write_text(json.dumps({**good,**changes}))
+            self.assertFalse(publisher_ready(self.temp.name,self.now,path),changes)
+
+    def test_missing_public_shoutout_is_rejected_before_buy_or_budget_reservation(self):
+        self.signal['draft']='unattributed hype'
+        with self.assertRaisesRegex(Refused,'ATTRIBUTED_PUBLICATION_DRAFT_REQUIRED'):
+            self.coordinator.entry(self.signal,self.now,self.auth)
+        self.assertEqual(len(self.calls),0)
+        self.assertEqual(self.coordinator.budget.day_usage(self.now)['gross_reserved_cents'],0)
+
+    def test_publication_reports_are_durable_and_not_duplicated(self):
+        self.confirm_buy()
+        with self.coordinator.budget.connect() as c:
+            c.execute("UPDATE pump_publication_tasks SET state='uncertain'")
+        self.coordinator.publication_reports();self.coordinator.publication_reports()
+        with self.coordinator.budget.connect() as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM notifications WHERE event_key LIKE 'publication:%'").fetchone()[0],1)
+
+    def test_verified_publication_reaches_dashboard_and_starts_paper_once(self):
+        import server
+        from unittest.mock import patch
+        root=Path(self.temp.name)
+        (root/'config.json').write_text(json.dumps(server.CONFIG))
+        with patch.object(server,'DB',root/'data/ledger.sqlite3'):
+            server.init()
+            with server.conn() as c:
+                c.execute('INSERT INTO signals VALUES (?,?,?,?,?,?,?,?,?)',
+                          ('fixture','fixture-caller','synthetic-mint',self.signal['created_at'],self.signal['created_at'],'',100,'ready',self.signal['draft']))
+        self.confirm_buy()
+        url='https://pump.fun/coin/synthetic-mint?highlight_callout=22222222-2222-4222-8222-222222222222'
+        with self.coordinator.budget.connect() as c:
+            c.execute("UPDATE pump_publication_tasks SET state='published',published_url=?",(url,))
+        self.coordinator.publication_reports();self.coordinator.publication_reports()
+        import sqlite3
+        with sqlite3.connect(root/'data/ledger.sqlite3') as c:
+            self.assertEqual(c.execute('SELECT url FROM publications').fetchone()[0],url)
+            self.assertEqual(c.execute('SELECT count(*) FROM paper').fetchone()[0],1)
 
 
 if __name__=='__main__':unittest.main()

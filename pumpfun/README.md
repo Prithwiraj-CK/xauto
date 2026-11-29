@@ -12,11 +12,13 @@ Private local dashboard, prospective paper ledger, public-call monitoring and Di
 | Discord webhook outbox | Implemented; setup and research reports delivered and read back |
 | Paper simulation | $2 positions, 10% price target, costs and entry delay included |
 | X publishing, scroll and MEGA | Disabled by the Pump-only rule; historical records retained |
-| Automatic X/Pump publication | Not implemented; publication URLs are operator-attested |
-| Live buys and sells | Disabled; Privy wallet import and deny-all policy verified. Budget guard, validator and execution/coordinator code staged and tested. Wallet ownership is blocked by Privy HTTP 403; no signer grant, live cycle or Pump publisher |
+| Automatic Pump publication | Browser publisher and verified-receipt queue implemented and fixture-tested; real submission pending owner login/start |
+| Live buys and sells | Disabled; wallet ownership repaired. Owner launcher and execution code staged. Restricted policy schema accepted but not attached; first live cycle unverified |
 | Jupiter | One owner-signed ~$2 cCAT buy observed; Pump holding gate unlocked |
 
 The dashboard starts with no publications or paper trades. Earlier winners are baseline research, never presented as our own historical performance.
+
+For owner-controlled live setup, read [LIVE_SETUP.md](LIVE_SETUP.md).
 
 ## Run locally
 
