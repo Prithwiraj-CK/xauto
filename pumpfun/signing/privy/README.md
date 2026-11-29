@@ -7,7 +7,8 @@ and a +10% price sell target remain the authorized requirements.
 ## Current state
 
 - Owner logged in at https://dashboard.privy.io/. App credentials authenticated
-  by a live read-only wallet query on 29 November 2026. App has zero wallets.
+  by live read-only wallet queries on 29 November 2026. The active repaired app
+  contains the matching imported Pump wallet with verified ownership.
 - Read-only `check.py` checks a configured wallet's public metadata against
   the exact Pump wallet ending noHL. It cannot import, sign, export, buy or sell.
 - Browser-encrypted import helper is implemented. A real HPKE channel and
@@ -136,7 +137,7 @@ quote sizing, mock-confirmed entry/exit, preservation of pre-existing holdings,
 and reconciliation recovery. Provider signing, successful broadcast, a live
 buy/sell cycle, publication, and automatic rent cleanup remain unverified.
 
-### Ownership blocker
+### Historical ownership blocker — original app
 
 The setup deny-all policy was assigned to the verified Sinclair owner quorum.
 A signed no-op policy update returned HTTP 200, confirming that owner's API
@@ -165,6 +166,21 @@ works, while adding an owner after an ownerless import returns HTTP 403. A
 second import of the same address in one app returns HTTP 400. Importing the
 same synthetic address into a separate app succeeded with its owner assigned
 at import time. No user wallet key was handled and no blockchain transaction
-was signed or submitted in these tests. The fresh app and encrypted channel
-were prepared; the actual wallet repair remains pending owner key entry.
+was signed or submitted in these tests. The owner completed the encrypted import into the fresh app at 14:40:55 UTC.
+Independent reads verified its address, owner, owner-controlled deny-all policy,
+and zero delegated signers. An owner-authorized no-op policy-list update also
+succeeded. Active local credentials now target this repaired app; prior
+credentials and the original receipt were backed up. A bot authorization key
+is registered in the new app but has not been delegated to the wallet.
 Do not archive, delete, or weaken the original wallet as a workaround.
+
+## Current activation blockers
+
+The owner requested live activation after the repair. Ownership is resolved;
+the remaining work is a reviewed restricted signer policy and wallet delegation,
+a verified execution submission path, and a functioning Pump call publisher.
+The current worker intentionally refuses to start without publisher readiness.
+The documented Pump public API currently offers read scopes, not callout writes.
+No provider grant, signed financial transaction, live activation file, or live
+worker was created as part of the repair. Final financial activation belongs
+to the owner; do not mark the publisher ready to bypass the start check.
