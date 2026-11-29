@@ -81,19 +81,28 @@ clipboard or browser storage. Check only the public receipt and Privy metadata
 after owner completion. This is a custom local UI, not a Privy-hosted key-entry
 form. Browser memory and installed extensions remain part of the trust boundary.
 
-Preparing creates a deny-all Solana policy and requests a temporary HPKE public
-key. The policy is re-read before submission; imported wallet metadata is
-independently fetched after submission. The app secret retains configuration
-authority; a separate owner/delegated control model is not configured yet.
+Preparing verifies the registered owner quorum in the selected app, creates an
+owner-controlled deny-all Solana policy, and requests a temporary HPKE public
+key. The initial encrypted submission must include that owner. The policy is
+re-read before submission and returned wallet ownership is independently verified.
+Delegated signing and trading remain disabled. Never import ownerless and assume
+ownership can be added later.
+
+For a separately staged repair app, run
+`SINCLAIR_PRIVY_SETUP_PROFILE=privy-repair node import-server.mjs`. Credentials,
+public owner registration, and receipt then use the `privy-repair` subdirectory
+of `~/.config/sinclair-call-desk/`. The default app and its receipt are preserved.
+The page displays the selected app ID. Registration must belong to this app;
+the helper verifies its threshold and sole public key through Privy.
 
 Receipt: `~/.config/sinclair-call-desk/privy-import-status.json` (public metadata
 only). A previous attempt blocks startup retries pending inspection. Uncertain
 submissions are never automatically retried. Channels expire after 10 minutes.
 No wallet ID is written into the credentials file automatically.
 
-Validation: 5 Node tests cover HPKE round-trip with a synthetic key, wrong-wallet
+Validation: 6 Node tests cover HPKE round-trip with a synthetic key, wrong-wallet
 rejection, ciphertext payload shape, cross-origin/CSRF rejection, and strict
-deny-policy matching. Six Python account-check tests also pass. Local routes
+deny-policy matching, and rejection of an initial import without an owner. Six Python account-check tests also pass. Local routes
 and the blank browser page were checked. The owner's real import was completed and independently verified on
 29 November 2026; signing and execution remain disabled.
 
@@ -148,3 +157,14 @@ without an owner; do not describe the import as a fully configured signer.
 No restricted full-access-secret alternative exists in Privy's documented
 access levels: the other access level is read-only and cannot sign. Do not
 replace the owner model with an unrestricted wallet API secret.
+
+## Ownerless import repair investigation — 29 November 2026
+
+Two unfunded synthetic comparisons established that importing with an owner
+works, while adding an owner after an ownerless import returns HTTP 403. A
+second import of the same address in one app returns HTTP 400. Importing the
+same synthetic address into a separate app succeeded with its owner assigned
+at import time. No user wallet key was handled and no blockchain transaction
+was signed or submitted in these tests. The fresh app and encrypted channel
+were prepared; the actual wallet repair remains pending owner key entry.
+Do not archive, delete, or weaken the original wallet as a workaround.

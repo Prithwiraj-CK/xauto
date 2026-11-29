@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto';
 import {base58,base64} from '@scure/base';
 import {ed25519} from '@noble/curves/ed25519.js';
 import {encryptForPrivy,suite} from './encrypt.mjs';
-import {allowedRequest,encryptedBody,isDenyPolicy,DENY_POLICY} from './import-server.mjs';
+import {allowedRequest,encryptedBody,isDenyPolicy,DENY_POLICY,importPayload} from './import-server.mjs';
 
 test('HPKE round trip preserves a synthetic 64-byte test key',async()=>{
  const seed=randomBytes(32),pub=ed25519.getPublicKey(seed),synthetic=new Uint8Array([...seed,...pub]);
@@ -36,4 +36,14 @@ test('setup policy must deny every method without conditions',()=>{
  assert.ok(isDenyPolicy(DENY_POLICY));
  assert.equal(isDenyPolicy({...DENY_POLICY,rules:[{...DENY_POLICY.rules[0],action:'ALLOW'}]}),false);
  assert.equal(isDenyPolicy({...DENY_POLICY,rules:[...DENY_POLICY.rules,{method:'signTransaction',action:'ALLOW',conditions:[]}]}),false);
+});
+
+test('import requires an owner in the initial encrypted submission',()=>{
+ const body={ciphertext:Buffer.alloc(80).toString('base64'),encapsulated_key:Buffer.alloc(65).toString('base64')};
+ for(const owner of [undefined,null,'',' '])assert.throws(()=>importPayload(body,'deny-policy',owner),/owner/);
+ const payload=importPayload(body,'deny-policy','verified-owner');
+ assert.equal(payload.owner_id,'verified-owner');
+ assert.deepEqual(payload.policy_ids,['deny-policy']);
+ assert.deepEqual(payload.additional_signers,[]);
+ assert.equal('private_key' in payload.wallet,false);
 });
