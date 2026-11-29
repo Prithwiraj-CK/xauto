@@ -98,7 +98,7 @@
     "take_profit_price_pct": 10,
     "stop_loss_pct": null,
     "enabled": false,
-    "status": "Privy import verified; no custom fee/slippage caps per owner. Account rent requires verified recovery to this wallet. Owner/signer credentials, full transaction validation, execution transport and Pump publisher remain pending; live disabled.",
+    "status": "Privy owner and bot API authorization keys generated locally, registered and verified; separate credentials saved outside repo. Neither key has wallet access. Deny-all remains. Full transaction/rent checks, signing/execution transport and Pump publisher remain unimplemented; live disabled.",
     "daily_buy_budget_usd": 30,
     "max_daily_entries": 15,
     "budget_timezone": "Asia/Kolkata",
@@ -126,7 +126,9 @@
     "wallet_public_address_verified": true,
     "privy_api_authenticated": true,
     "privy_wallet_imported": true,
-    "privy_deny_all_policy_verified": true
+    "privy_deny_all_policy_verified": true,
+    "privy_authorization_keys_registered": true,
+    "privy_owner_assigned": false
   },
   "publishing_channels": [
     "pump"

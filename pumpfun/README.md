@@ -185,3 +185,14 @@ The existing quote metadata does not establish that; account ownership, close
 authority and recovery destination validation remain unimplemented. No
 automatic account cleanup or guarantee of rent recovery has been claimed.
 These settings do not change the paper simulation's estimated fees/slippage.
+
+Authorization credential update, 29 November 2026: at the owner's explicit
+request to handle setup, two distinct P-256 API authorization keys were generated
+locally with Node crypto, saved directly in the separate mode-0600 credential
+files, and registered through Privy's documented `/v1/key_quorums` API. Independent
+GET requests verified each registered public key, threshold 1, and no extra
+members. No private value was printed or committed. No Solana wallet key was
+accessed. Earlier instructions asking the owner to create these manually are
+now superseded; the browser-only credential handoff was avoided by using the
+authorized API setup route. Neither quorum has been assigned wallet access.
+The wallet's deny-all policy and zero delegated signers were re-verified.
