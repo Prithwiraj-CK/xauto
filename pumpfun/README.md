@@ -13,7 +13,7 @@ Private local dashboard, prospective paper ledger, public-call monitoring and Di
 | Paper simulation | $2 positions, 10% price target, costs and entry delay included |
 | X publishing, scroll and MEGA | Disabled by the Pump-only rule; historical records retained |
 | Automatic X/Pump publication | Not implemented; publication URLs are operator-attested |
-| Live buys and sells | Disabled; Privy wallet import and deny-all policy verified. Budget guard module tested; signing/execution transport and Pump publisher remain unimplemented |
+| Live buys and sells | Disabled; Privy wallet import and deny-all policy verified. Budget guard, validator and execution/coordinator code staged and tested. Wallet ownership is blocked by Privy HTTP 403; no signer grant, live cycle or Pump publisher |
 | Jupiter | One owner-signed ~$2 cCAT buy observed; Pump holding gate unlocked |
 
 The dashboard starts with no publications or paper trades. Earlier winners are baseline research, never presented as our own historical performance.
@@ -196,3 +196,25 @@ accessed. Earlier instructions asking the owner to create these manually are
 now superseded; the browser-only credential handoff was avoided by using the
 authorized API setup route. Neither quorum has been assigned wallet access.
 The wallet's deny-all policy and zero delegated signers were re-verified.
+
+## Latest execution status
+
+See `signing/privy/README.md` and the frozen execution-stage report. On
+29 November 2026, 50 tests passed (29 workflow, 6 Privy account, 15 Node).
+A fresh unsigned buy preview passed at approximately $2. A complete live
+cycle was not run. Privy refused wallet-owner assignment through REST and SDK
+while accepting the owner's signed policy update. Its dashboard also disabled
+the wallet ownership and signer controls. This is a concrete unresolved
+provider restriction, not a request for the owner to re-enter credentials.
+
+Default `python3 pumpfun/trade_worker.py` is read-only. The staged coordinator
+requires reviewed owner activation, configured wallet/signing policy, and a
+working Pump publisher before live mode. Those requirements are not satisfied.
+No activation file, live LaunchAgent, or delegated signing grant was created.
+Rent accounts are checked for ownership/close authority during simulation;
+automatic cleanup is not implemented and recovery is not guaranteed.
+
+The unchanged legacy scroll cutoff test reproduced a fractional-microsecond
+rounding failure with a frozen clock at 1795944851.0000007. Its boundary fixture
+now uses an exact whole second. X/scroll/MEGA remain disabled; no production
+scroll behavior was changed.

@@ -1,0 +1,59 @@
+{
+  "at": "2026-11-29T09:53:25.598427+00:00",
+  "scope": "read-only preflight, no signatures or blockchain submissions",
+  "preview": {
+    "phase": "preview_validated",
+    "input_usd": 1.999049263824857,
+    "validated": true,
+    "side": "buy",
+    "input_mint": "So11111111111111111111111111111111111111112",
+    "output_mint": "6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump",
+    "input_amount": "28761820",
+    "observed_output_delta": "275617383999",
+    "lookup_tables_resolved": 3,
+    "route": "routeV2",
+    "network_fee_lamports": 8837,
+    "rent_recovery_accounts": [
+      {
+        "address": "7iY1ysgwgwL7Ho6HNMsizEnGj2eg8KFhriEvkJEusoQk",
+        "mint": "he1iusmfkpAdwvxLNGV8Y1iSbj4rUy6yMhEA3fotn9A",
+        "lamports": 1488440,
+        "close_authority": "6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL",
+        "requires_zero_token_balance": true
+      },
+      {
+        "address": "9M4LekH9RoUVzh2mQJH832SaKFaqirphXuGPrAQRetzd",
+        "mint": "6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump",
+        "lamports": 1513840,
+        "close_authority": "6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL",
+        "requires_zero_token_balance": true
+      }
+    ],
+    "rent_recovery_scope": "Owner and close authority checked; tokens must be sold or burned before closing. Recovery is not guaranteed.",
+    "validated_at": 1795945512688,
+    "signed": false,
+    "submitted": false
+  },
+  "policy_owner_assigned": true,
+  "wallet_owner_assigned": false,
+  "rest_wallet_owner_update_http": 403,
+  "sdk_wallet_owner_update_http": 403,
+  "owner_signed_noop_policy_update_http": 200,
+  "dashboard_owner_and_signer_controls_disabled": true,
+  "additional_signers": 0,
+  "live_enabled": false,
+  "tests": {
+    "python_workflow": 29,
+    "python_privy_account": 6,
+    "node_import_and_execution": 15
+  },
+  "remaining": [
+    "Wallet-owner assignment rejected; reason not established by generic provider error",
+    "No delegated signing grant or live cycle verified",
+    "Pump automatic publisher not implemented",
+    "Automatic rent-account cleanup not implemented; simulation checks close authority only"
+  ],
+  "same_policy_noop_wallet_update_http": 200,
+  "public_key_wallet_owner_update_http": 403,
+  "credential_permissions_diagnosis": "Full-access secret can update the wallet policy list without changing it. Owner-signed no-op policy update succeeds. Both quorum-ID and public-key owner assignment are rejected. Exact provider cause remains unestablished."
+}

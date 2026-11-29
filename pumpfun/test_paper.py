@@ -26,7 +26,7 @@ class Paper(unittest.TestCase):
   rows=s.extract(html);self.assertGreater(len(rows),5);self.assertEqual(len(rows),len({r['calloutId'] for r in rows}));self.assertTrue(all(r['mint'] for r in rows))
  def test_scroll_cutoff(self):
   import scroll_worker as sw
-  now=time.time()
+  now=float(int(time.time()))  # Exact cutoff fixture; UTC serialization rounds fractional microseconds.
   with s.conn() as c:
    for i,age in enumerate([10,17999,18000,19000,-60]):
     c.execute('INSERT INTO publications(signal_id,platform,url,published_at) VALUES (?,?,?,?)',(str(i),'x','https://x.com/SinClair_0000/status/'+str(i),s.utc(now-age)))

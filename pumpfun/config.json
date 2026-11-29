@@ -98,11 +98,11 @@
     "take_profit_price_pct": 10,
     "stop_loss_pct": null,
     "enabled": false,
-    "status": "Privy owner and bot API authorization keys generated locally, registered and verified; separate credentials saved outside repo. Neither key has wallet access. Deny-all remains. Full transaction/rent checks, signing/execution transport and Pump publisher remain unimplemented; live disabled.",
+    "status": "Execution code staged and tested; unsigned $1.99905 preview passed. Wallet was imported without an owner. Privy permits same-policy wallet updates but rejects owner assignment via quorum ID/public key (403). Owner-key authorization works for the setup policy. Deny-all retained; no delegated grant, live worker, or Pump publisher enabled.",
     "daily_buy_budget_usd": 30,
     "max_daily_entries": 15,
     "budget_timezone": "Asia/Kolkata",
-    "budget_status": "Durable guard module tested: $2 reservations, $30/15 per IST day, no reuse after sells; not connected to a live executor.",
+    "budget_status": "Durable $2 / $30 / 15-entry IST budget integrated with the staged coordinator and tested with mocked execution. No live worker enabled.",
     "signing_setup_candidate": "Privy wallet import verified; restricted trading signer and live executor are not configured.",
     "max_network_fee_usd": null,
     "max_account_rent_usd": null,
@@ -128,7 +128,14 @@
     "privy_wallet_imported": true,
     "privy_deny_all_policy_verified": true,
     "privy_authorization_keys_registered": true,
-    "privy_owner_assigned": false
+    "privy_owner_assigned": false,
+    "transaction_validator_implemented": true,
+    "unsigned_buy_simulation_verified": true,
+    "signing_transport_implemented": true,
+    "trade_coordinator_implemented": true,
+    "automated_trade_cycle_verified": false,
+    "privy_policy_owner_assigned": true,
+    "privy_wallet_owner_update_http_status": 403
   },
   "publishing_channels": [
     "pump"

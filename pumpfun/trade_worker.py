@@ -1,0 +1,217 @@
+"""Owner-started trade coordinator. Default is a read-only status report.
+
+Never run --live from an agent. Live mode requires a separately reviewed owner
+authorization file and an enabled configuration, neither created by this module.
+"""
+import argparse
+from datetime import datetime, timezone
+from decimal import Decimal
+import fcntl
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import time
+import urllib.request
+import notify
+from execution import Budget, Refused, eligible, target_reached
+
+ROOT = Path(__file__).resolve().parent
+WALLET = '6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL'
+AUTH = Path.home() / '.config/sinclair-call-desk/privy-live-authorization.json'
+
+
+def bridge(request):
+    result = subprocess.run(['node', str(ROOT/'signing/privy/bridge.mjs')],
+                            input=json.dumps(request), text=True, capture_output=True, timeout=120)
+    # Never forward subprocess stderr: vendor exceptions can contain credentials.
+    try:
+        return json.loads(result.stdout)
+    except (ValueError, TypeError):
+        return {'phase':'uncertain', 'error':'BRIDGE_RESULT_UNAVAILABLE'}
+
+
+def token_total(rows, mint):
+    selected = [r for r in rows or [] if r.get('owner') == WALLET and r.get('mint') == mint]
+    return sum(int(r['uiTokenAmount']['amount']) for r in selected), (selected[0]['uiTokenAmount']['decimals'] if selected else None)
+
+
+class Coordinator:
+    def __init__(self, root=ROOT, adapter=bridge):
+        self.root, self.adapter = Path(root), adapter
+        self.root.joinpath('data').mkdir(exist_ok=True)
+        self.budget = Budget(self.root/'data/execution.sqlite3')
+        with self.budget.connect() as c:
+            notify.init(c)
+            c.executescript('''
+            CREATE TABLE IF NOT EXISTS execution_jobs(job_id TEXT PRIMARY KEY,signal_id TEXT,mint TEXT,
+              side TEXT,state TEXT,signature TEXT,economics TEXT,created_at REAL,evidence TEXT);
+            CREATE TABLE IF NOT EXISTS live_positions(signal_id TEXT PRIMARY KEY,mint TEXT,raw_amount TEXT,
+              decimals INTEGER,entry_unit_usd TEXT,entry_signature TEXT,entry_at REAL,state TEXT,exit_signature TEXT);
+            CREATE TABLE IF NOT EXISTS pump_publication_tasks(signal_id TEXT PRIMARY KEY,mint TEXT,draft TEXT,
+              state TEXT,created_at REAL,published_url TEXT);
+            ''')
+
+    def entry(self, signal, now, authorization):
+        armed = datetime.fromisoformat(authorization['armed_at'].replace('Z','+00:00')).timestamp()
+        self.budget.reserve(signal, now, armed)
+        job_id = 'buy-'+hashlib.sha256(signal['id'].encode()).hexdigest()[:48]
+        with self.budget.connect() as c:
+            c.execute('INSERT INTO execution_jobs VALUES (?,?,?,?,?,?,?,?,?)',
+                      (job_id,signal['id'],signal['mint'],'buy','preparing',None,None,now,None))
+        self.budget.transition(signal['id'],'submitting',now)
+        try:
+            result = self.adapter({'action':'execute-buy','owner_started_live':True,'job_id':job_id,
+                                   'mint':signal['mint'],'signal_id':signal['id'],
+                                   'source_created_at':signal['created_at'],
+                                   'budget_db':str(self.budget.path)})
+        except Exception:
+            result = {'phase':'uncertain','error':'BRIDGE_INTERRUPTED'}
+        # Even an explicit rejection is not automatically retried or refunded;
+        # this conservative accounting avoids duplicate buys after lost replies.
+        self.budget.transition(signal['id'],'uncertain',time.time())
+        economics={**(result.get('order_economics') or {}),'message_sha256':result.get('message_sha256'),'source_draft':signal.get('draft',''),
+                   'source_created_at':signal.get('created_at')}
+        with self.budget.connect() as c:
+            c.execute('UPDATE execution_jobs SET state=?,signature=?,economics=?,evidence=? WHERE job_id=?',
+                      ('submitted' if result.get('phase')=='submitted' else 'uncertain',result.get('signature'),
+                       json.dumps(economics),json.dumps({'phase':result.get('phase'),'error':result.get('error')}),job_id))
+            notify.enqueue(c,'entry-job:'+job_id,'Entry job · '+result.get('phase','unknown'),
+                           'Source: '+str(signal.get('source','unknown'))+'\nMint: '+signal['mint']+'\nNo fill is claimed until chain confirmation.\nStatus: '+str(result.get('phase')))
+        return result
+
+    def reconcile(self, now):
+        # Recover a known public signature if the child completed its durable
+        # journal write but its stdout reply was lost. Never rebroadcast it.
+        journal=Path.home()/'.config/sinclair-call-desk/execution-journal'
+        with self.budget.connect() as c:
+            for row in c.execute("SELECT * FROM execution_jobs WHERE state='uncertain' AND signature IS NULL").fetchall():
+                try:receipt=json.loads((journal/(row['job_id']+'.json')).read_text())
+                except (FileNotFoundError,ValueError):continue
+                if receipt.get('signature') and receipt.get('message_sha256'):
+                    economics={**receipt.get('economics',{}),**(json.loads(row['economics'] or 'null') or {})}
+                    economics['message_sha256']=receipt['message_sha256']
+                    c.execute('UPDATE execution_jobs SET signature=?,economics=? WHERE job_id=?',
+                              (receipt['signature'],json.dumps(economics),row['job_id']))
+        with self.budget.connect() as c:
+            jobs = [dict(r) for r in c.execute("SELECT * FROM execution_jobs WHERE state IN ('submitted','uncertain') AND signature IS NOT NULL")]
+        for job in jobs:
+            evidence = self.adapter({'action':'reconcile','signature':job['signature']})
+            if evidence.get('phase') not in {'confirmed','chain_failed'}:
+                continue
+            serialized = json.dumps(evidence)
+            if evidence['phase']=='chain_failed':
+                if job['side']=='buy':
+                    with self.budget.connect() as c:
+                        state=c.execute('SELECT state FROM execution_reservations WHERE signal_id=?',(job['signal_id'],)).fetchone()[0]
+                    if state!='failed':self.budget.transition(job['signal_id'],'failed',now,job['signature'],serialized)
+                with self.budget.connect() as c:
+                    c.execute("UPDATE execution_jobs SET state='failed',evidence=? WHERE job_id=?",(serialized,job['job_id']))
+                    if job['side']=='sell':
+                        c.execute("UPDATE live_positions SET state='manual_review' WHERE signal_id=?",(job['signal_id'],))
+                continue
+            before, _ = token_total(evidence.get('pre_token_balances'),job['mint'])
+            after, decimals = token_total(evidence.get('post_token_balances'),job['mint'])
+            economics = json.loads(job['economics'] or 'null') or {}
+            if not economics.get('message_sha256') or economics['message_sha256']!=evidence.get('message_sha256'):
+                with self.budget.connect() as c:
+                    c.execute("UPDATE execution_jobs SET state='manual_review',evidence=? WHERE job_id=?",(serialized,job['job_id']))
+                continue
+            if job['side']=='buy':
+                qty = after-before
+                usd = economics.get('input_usd')
+                if qty<=0 or decimals is None or not isinstance(usd,(int,float)) or not 0<usd<=2:
+                    with self.budget.connect() as c:
+                        c.execute("UPDATE execution_jobs SET state='manual_review',evidence=? WHERE job_id=?",(serialized,job['job_id']))
+                    continue
+                # USD book entry is quote-derived; quantities/signature/fees are
+                # chain-confirmed. It is not a claimed historical USD oracle.
+                unit = Decimal(str(usd))/(Decimal(qty)/(Decimal(10)**decimals))
+                with self.budget.connect() as c:
+                    reservation=c.execute('SELECT state FROM execution_reservations WHERE signal_id=?',(job['signal_id'],)).fetchone()
+                if reservation['state'] not in {'confirmed','closed'}:
+                    self.budget.transition(job['signal_id'],'confirmed',now,job['signature'],serialized)
+                with self.budget.connect() as c:
+                    c.execute('INSERT OR IGNORE INTO live_positions VALUES (?,?,?,?,?,?,?,?,?)',
+                              (job['signal_id'],job['mint'],str(qty),decimals,str(unit),job['signature'],
+                               evidence.get('block_time') or now,'open',None))
+                    c.execute("INSERT OR IGNORE INTO pump_publication_tasks VALUES (?,?,?,?,?,?)",
+                              (job['signal_id'],job['mint'],economics.get('source_draft',''),'awaiting_publisher',now,None))
+            else:
+                with self.budget.connect() as c:
+                    p = c.execute('SELECT * FROM live_positions WHERE signal_id=?',(job['signal_id'],)).fetchone()
+                    if not p or before-after!=int(p['raw_amount']):
+                        c.execute("UPDATE live_positions SET state='manual_review' WHERE signal_id=?",(job['signal_id'],))
+                        continue
+                    c.execute("UPDATE live_positions SET state='closed',exit_signature=? WHERE signal_id=?",(job['signature'],job['signal_id']))
+                with self.budget.connect() as c:
+                    reservation=c.execute('SELECT state FROM execution_reservations WHERE signal_id=?',(job['signal_id'],)).fetchone()
+                if reservation['state']!='closed':
+                    self.budget.transition(job['signal_id'],'closed',now,job['signature'],serialized)
+            with self.budget.connect() as c:
+                c.execute("UPDATE execution_jobs SET state='confirmed',evidence=? WHERE job_id=?",(serialized,job['job_id']))
+                notify.enqueue(c,'chain-confirmed:'+job['job_id'],'Chain-confirmed '+job['side'],
+                               'Mint: '+job['mint']+'\nTransaction: https://solscan.io/tx/'+job['signature']+
+                               '\nSlot: '+str(evidence.get('slot'))+'\nNetwork fee: '+str(evidence.get('network_fee_lamports'))+' lamports.\nPump publication remains a separate task.')
+
+    def exit_at_target(self, position, market_price, now):
+        if not target_reached(position['entry_unit_usd'],market_price):
+            return {'phase':'holding'}
+        job_id = 'sell-'+hashlib.sha256(position['signal_id'].encode()).hexdigest()[:48]
+        with self.budget.connect() as c:
+            changed=c.execute("UPDATE live_positions SET state='selling' WHERE signal_id=? AND state='open'",(position['signal_id'],)).rowcount
+            if not changed:
+                return {'phase':'already_handled'}
+            c.execute('INSERT INTO execution_jobs VALUES (?,?,?,?,?,?,?,?,?)',
+                      (job_id,position['signal_id'],position['mint'],'sell','preparing',None,None,now,None))
+        try:
+            result=self.adapter({'action':'execute-sell','owner_started_live':True,'job_id':job_id,
+                                 'mint':position['mint'],'amount':position['raw_amount'],
+                                 'signal_id':position['signal_id'],'budget_db':str(self.budget.path)})
+        except Exception:
+            result={'phase':'uncertain','error':'BRIDGE_INTERRUPTED'}
+        with self.budget.connect() as c:
+            c.execute('UPDATE execution_jobs SET state=?,signature=?,economics=?,evidence=? WHERE job_id=?',
+                      ('submitted' if result.get('phase')=='submitted' else 'uncertain',result.get('signature'),
+                       json.dumps({**(result.get('order_economics') or {}),'message_sha256':result.get('message_sha256')}),json.dumps({'phase':result.get('phase'),'error':result.get('error')}),job_id))
+        return result
+
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--live',action='store_true');parser.add_argument('--once',action='store_true')
+    args=parser.parse_args();config=json.loads((ROOT/'config.json').read_text())
+    if not args.live:
+        print(json.dumps({'live_enabled':False,'mode':'read_only','message':'No signing or execution. Owner activation, wallet grants and publisher integration are still required.'}));return
+    if not config['live_trade_plan']['enabled']:
+        raise SystemExit('Live configuration is disabled. No trades attempted.')
+    authorization=json.loads(AUTH.read_text())
+    if authorization.get('live_authorized') is not True or authorization.get('pump_publisher_ready') is not True:
+        raise SystemExit('Reviewed owner activation and functioning Pump publisher are required. No trades attempted.')
+    # Process singleton lock prevents two coordinators from racing state changes.
+    lock=(ROOT/'data/trade-worker.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    coordinator=Coordinator()
+    while True:
+        now=time.time();coordinator.reconcile(now)
+        with coordinator.budget.connect() as c:
+            positions=[dict(r) for r in c.execute("SELECT * FROM live_positions WHERE state='open'")]
+        # Use the same sampled market price basis as the established plan.
+        from server import quote
+        for position in positions:
+            try:
+                mark=quote(position['mint'])
+                if mark:coordinator.exit_at_target(position,mark[0],time.time())
+            except Exception:
+                pass  # Keep position and reservation intact; never invent a fill.
+        with sqlite3.connect('file:'+str(ROOT/'data/ledger.sqlite3')+'?mode=ro',uri=True) as c:
+            c.row_factory=sqlite3.Row;signals=[dict(r) for r in c.execute("SELECT * FROM signals WHERE status='ready' ORDER BY created_at")]
+        for signal in signals:
+            try:coordinator.entry(signal,time.time(),authorization)
+            except Refused:continue
+        notify.flush(coordinator.budget.connect)
+        if args.once:return
+        time.sleep(5)
+
+
+if __name__=='__main__':
+    main()

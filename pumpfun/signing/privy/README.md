@@ -96,3 +96,55 @@ rejection, ciphertext payload shape, cross-origin/CSRF rejection, and strict
 deny-policy matching. Six Python account-check tests also pass. Local routes
 and the blank browser page were checked. The owner's real import was completed and independently verified on
 29 November 2026; signing and execution remain disabled.
+
+## Staged execution code, 29 November 2026
+
+The owner requested completing the execution workflow. New modules:
+
+- `route-decoder.mjs`: complete bounded Borsh decoding against the mainnet
+  program's own Anchor IDL, including `routeV2`. The IDL account, observed slot
+  and SHA-256 provenance are recorded in `jupiter-onchain-idl-source.json`.
+- `validate-transaction.mjs`: read-only lookup resolution, instruction checks,
+  token-account and mint-extension checks, simulation, output/debit checks and
+  owner/close-authority checks for newly funded rent accounts. Only supported
+  exact-input Metis routes pass. Freezeable mints and unsupported extensions
+  are rejected. This does not guarantee a fill or future rent recovery.
+- `orders.mjs`: prepares an order at no more than $2 and requotes if necessary.
+  No custom fee/slippage cap is added. Sells quote the tracked quantity only.
+- `transport.mjs`: remote Privy signing, signature/message verification, durable
+  one-attempt journal, Jupiter submission and chain reconciliation. The owner
+  key is never loaded by runtime code. Importing the module performs no I/O.
+- `bridge.mjs`: stdin JSON interface. Live requests require a durable budget or
+  tracked-position record, explicit owner activation, and configured grants.
+- `../../trade_worker.py`: owner-started coordinator, pending signature recovery,
+  budget reservations, chain-confirmed positions, +10% target exits, a private
+  publication-task queue, and a Discord outbox. Default invocation is read-only.
+
+A fresh unsigned preview passed at $1.999049263824857, resolving three lookup
+tables and simulating `routeV2`. No real signing or submit path was run. Tests
+cover negative transaction cases, no sends while disabled, uncertain outcomes,
+quote sizing, mock-confirmed entry/exit, preservation of pre-existing holdings,
+and reconciliation recovery. Provider signing, successful broadcast, a live
+buy/sell cycle, publication, and automatic rent cleanup remain unverified.
+
+### Ownership blocker
+
+The setup deny-all policy was assigned to the verified Sinclair owner quorum.
+A signed no-op policy update returned HTTP 200, confirming that owner's API
+authorization works. Assigning that owner to the wallet returned HTTP 403 via
+both the documented REST route and official Node SDK. The provider returned
+only “This operation is unable to complete”; the precise cause is unestablished.
+Dashboard wallet editing also showed Owner, Policy and Add signer disabled.
+The wallet remains ownerless, with zero additional signers and deny-all intact.
+No broader signing policy was granted and no financial worker was started.
+Do not treat another API retry or a flipped enabled flag as a resolution.
+
+Additional ownership comparison after the owner asked to continue: a wallet
+PATCH with its existing policy list succeeded (HTTP 200). Owner assignment
+using the documented public-key form also returned HTTP 403. This rules out
+a completely read-only app secret or a failure of every wallet PATCH. It does
+not establish why Privy rejects this ownership change. The wallet was imported
+without an owner; do not describe the import as a fully configured signer.
+No restricted full-access-secret alternative exists in Privy's documented
+access levels: the other access level is read-only and cannot sign. Do not
+replace the owner model with an unrestricted wallet API secret.
