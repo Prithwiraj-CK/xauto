@@ -1,38 +1,44 @@
 # Pump calls and Jupiter trading: owner setup
 
+Open **http://127.0.0.1:8792/**. The local approval page is served by
+`com.sinclair.owner-controls`. Starting that page never grants signing access
+or activates trading. `Start Pump Trading.command` now opens this page.
+
+## Existing signed-in Chrome session
+
+The dedicated Playwright Google login did not complete. Use the prepared
+**Sinclair Pump Connector** with your existing signed-in Pump tab instead.
+It does not contact Google, copy cookies, read auth tokens, import wallet keys,
+change browser security flags or bypass a sign-in warning.
+
+The owner must install the local extension from
+`/Users/prithiraj/sinclair-call-desk/pump-extension`. Browser-control policy
+prevents the agent from opening Chrome's extension manager or performing this
+installation through another control surface. In Chrome's **Manage Extensions**,
+review the local extension and load that directory yourself if you approve it.
+No extension installation has been performed by the agent.
+
+Permissions: local extension storage, host access to `https://pump.fun/*` and
+`http://127.0.0.1/*`. Chrome's local-address permission covers ports broadly;
+this implementation only sends requests to `127.0.0.1:8792`. It has no cookies,
+Google, debugger, general scripting or all-sites permission. Its content script
+only runs on Pump pages. The source is in `pump-extension/`.
+
+After installation:
+
+1. In the extension popup, click **Connect Pump tab**. This reloads the existing
+   Pump profile tab and verifies Sinclair6969 and the wallet ending noHL.
+2. On the local approval page, read and accept the policy limitations, then
+   click **Grant reviewed signing permission** yourself.
+3. Separately accept real-money mode and click **Start real-money trading**.
+
+Do not approve a sign-in security bypass or export session cookies. If Chrome
+or an account administrator blocks installation, stop and report the actual
+message. The connector has not yet been installed or exercised in a live post.
+
 The implementation is staged. It has not completed a real automated buy, Pump
 publication and target sell. The agent has not granted the bot wallet access or
 started live trading. The repaired wallet and its owner are verified.
-
-The Mac launcher is `~/sinclair-call-desk/Start Pump Trading.command`.
-Double-click it in Finder. It stops at the following owner-controlled steps:
-
-1. Log into **Sinclair6969** in the dedicated Chrome window, then close that
-   window. This stores a browser session outside the repo. Do not enter wallet
-   keys or seed phrases. This login step does not buy, sell or publish.
-2. Review the policy limitations below. Type **GRANT** only if you accept them.
-   This assigns the prepared policy to the bot signer. It does not start trades.
-3. The publisher starts and verifies the account and wallet. Type **START** to
-   start real-money trading. The launcher does not type this answer for you.
-
-The standalone equivalents, from `pumpfun/signing/privy`, are:
-
-```sh
-node pump-publisher.mjs --login --root /Users/prithiraj/sinclair-call-desk
-node owner-setup.mjs --grant-reviewed-policy --accept-application-enforced-limits
-```
-
-Keep the publisher running in one terminal:
-
-```sh
-node pump-publisher.mjs --live --root /Users/prithiraj/sinclair-call-desk
-```
-
-In another terminal, the owner performs final activation:
-
-```sh
-node owner-setup.mjs --start-live --accept-application-enforced-limits --root /Users/prithiraj/sinclair-call-desk
-```
 
 ## What the grant means
 

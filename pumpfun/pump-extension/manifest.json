@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Sinclair Pump Connector",
+  "version": "0.1.0",
+  "description": "Uses the existing Pump session for owner-authorized call publishing. No Google access, cookies, private keys or trading controls.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwVkktAhZzGZmUAcDgK8QiRoYCAkvSKe1XvQznDq0/UCZHMT03+KtaDqysMaUWq7O+K4P5r1XeGSlCX3GHB5GjmKb+tF0P26HiwkAU0I7QrIV6IMVWEj6N8bJGCJ78oONtIwUxAkykiTGIN9t1WodYQIBXAd1PLc5OFq2qx9A3VrJXJtD/UBoDE0g8jvy28qoYTLy60SkrqG0siOuUgk6fRoLhYQEEliYyEXplCDOC0IeKE8q9nYOFEoUX+QMIiUFdp27zwkJA9YZmsfudz9WCxJQZ2PONISVEfGJ7HhGZJquhuWYTGAMrSXAqjJOLFYH7ZOeZjWKY2dRyivaHfSUnwIDAQAB",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://pump.fun/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pump.fun/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

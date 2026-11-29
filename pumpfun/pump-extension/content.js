@@ -1,0 +1,58 @@
+// Isolated content script. No cookies, storage tokens, Google pages or trade UI.
+if(!globalThis.sinclairPumpConnector){
+ globalThis.sinclairPumpConnector=true;
+ const ACCOUNT='Sinclair6969',WALLET='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
+ const normalized=t=>t.replace(/\s+/g,' ').trim();
+ const message=async m=>{const r=await chrome.runtime.sendMessage(m);if(r?.error)throw Error(r.error);return r;};
+ const visible=e=>!!(e?.getClientRects().length);
+ const buttons=(root,label)=>[...root.querySelectorAll('button,[role="menuitem"]')].filter(e=>visible(e)&&(typeof label==='string'?normalized(e.textContent)===label:label.test(normalized(e.textContent))));
+ const wait=async fn=>{for(let n=0;n<80;n++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,250));}throw Error('PUMP_UI_TIMEOUT');};
+ const identity=()=>{
+  const header=[...document.querySelectorAll('a[href]')].find(a=>visible(a)&&(a.getAttribute('aria-label')==='View profile'||a.getAttribute('title')==='View profile'));
+  return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT?ACCOUNT:null,
+   wallet:location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture")?WALLET:null};
+ };
+ let busy=false;
+ async function work(task){
+  if(task.phase==='submitting')throw Error('INTERRUPTED_SUBMISSION_REQUIRES_REVIEW');
+  const coin='/coin/'+task.mint;
+  if(task.phase==='verify'){
+   if(location.pathname!=='/profile/'+ACCOUNT){location.assign('https://pump.fun/profile/'+ACCOUNT);return;}
+   await wait(()=>[...document.querySelectorAll('article')].some(a=>a.textContent.includes(task.draft.split('\n')[0])));
+   for(const a of [...document.querySelectorAll('article')].filter(a=>a.textContent.includes(task.draft.split('\n')[0]))){
+    for(const b of buttons(a,'Show more'))b.click();
+    const evidence={text:a.innerText,links:[...a.querySelectorAll('a[href]')].map(n=>({href:n.getAttribute('href'),name:n.getAttribute('aria-label')}))};
+    try{const r=await message({type:'receipt',signal_id:task.signal_id,evidence});if(r.url)return;}catch{}
+   }
+   throw Error('PUBLICATION_RECEIPT_UNVERIFIED');
+  }
+  if(location.pathname!==coin){location.assign('https://pump.fun'+coin);return;}
+  await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
+  if(identity().account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
+  const create=await wait(()=>buttons(document,'Create')[0]);create.click();
+  const call=await wait(()=>buttons(document,'Callout')[0]);call.click();
+  const dialog=await wait(()=>[...document.querySelectorAll('[role="dialog"]')].find(d=>visible(d)&&d.textContent.includes('Add your callout')));
+  if(dialog.innerText.includes('Posting a callout requires holding'))throw Error('HOLDING_NOT_ELIGIBLE');
+  const field=dialog.querySelector('textarea[aria-label="Create a callout and alert your followers"],textarea[placeholder="Create a callout and alert your followers"]');
+  if(!field)throw Error('CALL_FIELD_NOT_FOUND');
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,task.draft);
+  field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
+  const submit=await wait(()=>buttons(dialog,/^Call \$/).find(b=>!b.disabled));
+  await message({type:'submitting',signal_id:task.signal_id});
+  await message({type:'phase',signal_id:task.signal_id,phase:'submitting'});
+  submit.click();
+  await wait(()=>!dialog.isConnected||!visible(dialog));
+  await message({type:'phase',signal_id:task.signal_id,phase:'verify'});
+  location.assign('https://pump.fun/profile/'+ACCOUNT);
+ }
+ async function tick(){
+  if(busy)return;busy=true;let task;
+  try{
+   const r=await message({type:'tick',identity:identity()});task=r.pendingTask;
+   if(r.require_profile&&!task&&location.pathname!=='/profile/'+ACCOUNT)location.assign('https://pump.fun/profile/'+ACCOUNT);
+   if(task)await work(task);
+  }catch{if(task)try{await message({type:'failed',signal_id:task.signal_id});}catch{}}
+  finally{busy=false;}
+ }
+ setInterval(tick,5000);tick();
+}

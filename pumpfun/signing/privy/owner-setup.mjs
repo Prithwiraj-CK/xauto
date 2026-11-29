@@ -44,6 +44,9 @@ try{
    const updated=matches?wallet:await c.wallets().update(wallet.id,{additional_signers:[{signer_id:bot.PRIVY_SIGNER_QUORUM_ID,override_policy_ids:[policy.id]}],authorization_context:{authorization_private_keys:[owner.PRIVY_OWNER_AUTHORIZATION_KEY]},request_expiry:Date.now()+15000});
    if(updated.owner_id!==wallet.owner_id||updated.additional_signers?.length!==1||updated.additional_signers[0].signer_id!==bot.PRIVY_SIGNER_QUORUM_ID||updated.additional_signers[0].override_policy_ids?.[0]!==policy.id)throw Error('DELEGATION_RESULT_REQUIRES_INSPECTION');
    write(join(dir,'privy-delegation-receipt.json'),{version:1,wallet_id:wallet.id,signer_id:bot.PRIVY_SIGNER_QUORUM_ID,policy_id:policy.id,policy_fingerprint:policyFingerprint(policy),at:new Date().toISOString(),live_enabled:false});
+   const config=JSON.parse(readFileSync(configPath,'utf8'));
+   config.execution_feasibility={...config.execution_feasibility,signer_connected:true,privy_restricted_policy_attached:true,privy_signing_live_verified:false};
+   config.live_trade_plan.signing_setup_candidate='Reviewed delegation configured; real signing and trade cycle remain unverified.';write(configPath,config);
    console.log('Reviewed delegation configured. Trading is not started. Keep the owner credential outside runtime.');
   }else{
    const config=JSON.parse(readFileSync(configPath,'utf8'));

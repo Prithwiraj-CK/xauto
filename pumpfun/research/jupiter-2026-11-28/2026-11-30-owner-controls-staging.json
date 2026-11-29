@@ -1,0 +1,31 @@
+{
+  "checked_at": "2026-11-29T18:38:54.014153+00:00",
+  "scope": "owner controls and existing-session connector staged; installation and live cycle unverified",
+  "state": {
+    "wallet_verified": true,
+    "owner_assigned": true,
+    "extension_connected": false,
+    "policy_format_accepted": true,
+    "signer_configured": false,
+    "live_authorized": false,
+    "jobs": {},
+    "notice": "Install and connect the Pump-only extension. Trading is off.",
+    "extension_id": "fhcjmgehdlcjapkgcgbpojegfnamgkln"
+  },
+  "tests": {
+    "python_workflow": 39,
+    "node": 30,
+    "python_account_checks": 6,
+    "total": 75
+  },
+  "extension_permissions": [
+    "storage"
+  ],
+  "extension_hosts": [
+    "https://pump.fun/*",
+    "http://127.0.0.1/*"
+  ],
+  "agent_installed_extension": false,
+  "agent_granted_signer": false,
+  "agent_started_trading": false
+}

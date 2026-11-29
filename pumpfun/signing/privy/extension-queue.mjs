@@ -1,0 +1,21 @@
+// Local extension broker: social queue operations only, never signing/trading.
+import {readFileSync} from 'node:fs';import {resolve,join} from 'node:path';
+import {PublicationQueue,receiptUrl} from './publisher-core.mjs';
+let q;
+try{
+ const raw=readFileSync(0,'utf8');if(raw.length>20000)throw Error('PAYLOAD_TOO_LARGE');
+ const r=JSON.parse(raw),root=resolve(process.argv[2]);q=new PublicationQueue(join(root,'data/execution.sqlite3'));
+ let result={};
+ if(r.action==='status')result={needs_review:q.hasUnresolved()};
+ else if(r.action==='claim'){const unresolved=q.hasUnresolved();result={task:unresolved?null:q.claim()||null,needs_review:unresolved};}
+ else{
+  const task=q.db.prepare('SELECT * FROM pump_publication_tasks WHERE signal_id=?').get(r.signal_id);
+  if(!task)throw Error('UNKNOWN_PUBLICATION_TASK');
+  if(r.action==='submitting'){q.submitting(task.signal_id);result={accepted:true};}
+  else if(r.action==='receipt')result={url:q.finish(task,receiptUrl(r.evidence,task))};
+  else if(r.action==='failed'){q.fail(task.signal_id,'EXTENSION_PUBLISHING_FAILED');result={needs_review:true};}
+  else throw Error('UNKNOWN_QUEUE_ACTION');
+ }
+ console.log(JSON.stringify(result));
+}catch(e){console.log(JSON.stringify({error:/^[A-Z_]+$/.test(e.message)?e.message:'QUEUE_FAILED'}));process.exitCode=1;}
+finally{q?.close();}
