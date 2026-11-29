@@ -12,7 +12,9 @@ and a +10% price sell target remain the authorized requirements.
   the exact Pump wallet ending noHL. It cannot import, sign, export, buy or sell.
 - Browser-encrypted import helper is implemented. A real HPKE channel and
   deny-all setup policy were verified through Privy on 29 November 2026.
-  Owner input and actual import are still pending. No delegated signer or
+  Owner completed import at 09:02 UTC on 29 November 2026. Independent wallet
+  and policy API reads verified the matching Pump address, one deny-all policy,
+  and zero delegated signers. No delegated signer or
   trade executor has been enabled.
 - Existing Turnkey import-only restrictions remain in place; no paid plan chosen.
 
@@ -92,5 +94,5 @@ No wallet ID is written into the credentials file automatically.
 Validation: 5 Node tests cover HPKE round-trip with a synthetic key, wrong-wallet
 rejection, ciphertext payload shape, cross-origin/CSRF rejection, and strict
 deny-policy matching. Six Python account-check tests also pass. Local routes
-and the blank browser page were checked. The owner's real import is untested
-until completed and independently verified.
+and the blank browser page were checked. The owner's real import was completed and independently verified on
+29 November 2026; signing and execution remain disabled.
