@@ -34,3 +34,14 @@ test('eligible holder with the standard $1 notice reaches submission preparation
  await assert.rejects(sandbox.runWork({phase:'prepare',mint:'mint',signal_id:'signal',draft:'attributed source draft'}),/TEST_STOP_BEFORE_POST/);
  assert.equal(filled,'attributed source draft');assert.equal(submitting,true);
 });
+test('published profile list item is verified without clicking submit again',async()=>{
+ const calls=[];
+ const card={textContent:'fixture thesis',innerText:'fixture thesis',querySelectorAll:()=>[]};
+ const document={querySelectorAll:selector=>selector==='article,li'?[card]:[],images:[]};
+ const chrome={runtime:{sendMessage:async m=>{calls.push(m.type);return {url:'verified-existing-post'};}}};
+ const code=readFileSync(new URL('content.js',dir),'utf8').replace('setInterval(tick,5000);tick();','globalThis.runWork=work;');
+ const sandbox={chrome,document,location:{pathname:'/profile/Sinclair6969'},setTimeout};
+ vm.createContext(sandbox);vm.runInContext(code,sandbox);
+ await sandbox.runWork({phase:'verify',draft:'fixture thesis',signal_id:'fixture',mint:'mint'});
+ assert.deepEqual(calls,['receipt']);
+});

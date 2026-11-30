@@ -18,8 +18,10 @@ if(!globalThis.sinclairPumpConnector){
   const coin='/coin/'+task.mint;
   if(task.phase==='verify'){
    if(location.pathname!=='/profile/'+ACCOUNT){location.assign('https://pump.fun/profile/'+ACCOUNT);return;}
-   await wait(()=>[...document.querySelectorAll('article')].some(a=>a.textContent.includes(task.draft.split('\n')[0])));
-   for(const a of [...document.querySelectorAll('article')].filter(a=>a.textContent.includes(task.draft.split('\n')[0]))){
+   // Pump profile feeds use list items; coin feeds may use articles.
+   const cards=()=>[...document.querySelectorAll('article,li')].filter(a=>a.textContent.includes(task.draft.split('\n')[0]));
+   await wait(()=>cards().length);
+   for(const a of cards()){
     for(const b of buttons(a,'Show more'))b.click();
     const evidence={text:a.innerText,links:[...a.querySelectorAll('a[href]')].map(n=>({href:n.getAttribute('href'),name:n.getAttribute('aria-label')}))};
     try{const r=await message({type:'receipt',signal_id:task.signal_id,evidence});if(r.url)return;}catch{}
