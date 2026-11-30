@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import notify
 import execution
+from callout_copy import source_draft
 os.umask(0o077)
 ROOT=Path(__file__).resolve().parent
 CONFIG=json.loads((ROOT/'config.json').read_text())
@@ -104,8 +105,8 @@ def source_cycle():
      try:created=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp()
      except ValueError:continue
      fresh=created>=start_ts and 0<=now-created<=CONFIG['max_new_call_age_seconds']
-     cap=row.get('calledOutAtMcap');capstr=f'${cap:,.0f}' if isinstance(cap,(int,float)) else 'an unverified market cap'
-     draft=f"{source['name']} called this on Pump.fun at {capstr}.\n\n{row['mint']}\nSource: {source['profile']}\nCall: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}"
+     cap=row.get('calledOutAtMcap')
+     draft=source_draft(source,row)
      c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,'ready' if fresh else 'baseline',draft))
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
      notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nDraft with public shoutout:\n{signal['draft']}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")

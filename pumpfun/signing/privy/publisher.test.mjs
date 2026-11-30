@@ -82,3 +82,13 @@ test('a possibly submitted call cannot be cleared through the pre-submission rev
   assert.equal(q.hasUnresolved(),true);
  }finally{cleanup();}
 });
+test('confirmed buy receipt is persisted with copy and cannot be claimed twice',()=>{
+ const {q,cleanup}=fixture();try{
+  const sig='3'.repeat(88);
+  q.db.prepare('UPDATE live_positions SET entry_signature=?').run(sig);
+  const claimed=q.claim();
+  assert.ok(claimed.draft.includes('Our buy transaction: https://solscan.io/tx/'+sig));
+  assert.equal(q.db.prepare('SELECT draft FROM pump_publication_tasks').get().draft,claimed.draft);
+  assert.equal(q.claim(),undefined);
+ }finally{cleanup();}
+});

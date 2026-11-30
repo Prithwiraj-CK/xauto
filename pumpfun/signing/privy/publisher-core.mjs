@@ -32,12 +32,17 @@ export class PublicationQueue{
   try{
    // A pending post is eligible only while its confirmed position is still open.
    // A prior attempt is never claimed again, including after a lost UI response.
-   const row=this.db.prepare(`SELECT t.* FROM pump_publication_tasks t JOIN live_positions p ON p.signal_id=t.signal_id
+   const row=this.db.prepare(`SELECT t.*,p.entry_signature FROM pump_publication_tasks t JOIN live_positions p ON p.signal_id=t.signal_id
     WHERE t.state='awaiting_publisher' AND p.state='open' AND p.entry_signature IS NOT NULL
     AND NOT EXISTS(SELECT 1 FROM pump_publisher_attempts a WHERE a.signal_id=t.signal_id)
     ORDER BY t.created_at LIMIT 1`).get();
    if(row){
+    // Append proof only from the reconciled position, never from source claims.
+    if(/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(row.entry_signature)){
+     row.draft+='\n\nOur buy transaction: https://solscan.io/tx/'+row.entry_signature;
+    }
     validTask(row);
+    this.db.prepare('UPDATE pump_publication_tasks SET draft=? WHERE signal_id=?').run(row.draft,row.signal_id);
     this.db.prepare('INSERT INTO pump_publisher_attempts VALUES (?,?,?,?,NULL,NULL)').run(row.signal_id,'preparing',now,now);
     this.db.prepare("UPDATE pump_publication_tasks SET state='preparing' WHERE signal_id=?").run(row.signal_id);
    }
