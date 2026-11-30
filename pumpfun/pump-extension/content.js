@@ -18,6 +18,8 @@ if(!globalThis.sinclairPumpConnector){
   const coin='/coin/'+task.mint;
   if(task.phase==='verify'){
    if(location.pathname!=='/profile/'+ACCOUNT){location.assign('https://pump.fun/profile/'+ACCOUNT);return;}
+   const callouts=[...document.querySelectorAll('[role="tab"]')].find(t=>visible(t)&&normalized(t.textContent)==='Callouts');
+   if(callouts&&callouts.getAttribute('aria-selected')!=='true')callouts.click();
    // Pump profile feeds use list items; coin feeds may use articles.
    const cards=()=>[...document.querySelectorAll('article,li')].filter(a=>a.textContent.includes(task.draft.split('\n')[0]));
    await wait(()=>cards().length);

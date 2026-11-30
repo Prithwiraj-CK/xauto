@@ -10,6 +10,10 @@ export function validTask(task){
 }
 export function verifiedUrl(href,mint){
  const u=new URL(href,'https://pump.fun');
+ const path=u.pathname.split('/');
+ if(u.origin==='https://pump.fun'&&path.length===4&&path[1]==='callouts'&&path[2]===mint&&/^[0-9a-f-]{36}$/i.test(path[3])){
+  return 'https://pump.fun/coin/'+mint+'?highlight_callout='+path[3];
+ }
  if(u.origin!=='https://pump.fun'||u.pathname!=='/coin/'+mint||! /^[0-9a-f-]{36}$/i.test(u.searchParams.get('highlight_callout')||''))throw Error('UNVERIFIED_PUBLICATION_URL');
  return u.href;
 }
@@ -18,7 +22,10 @@ export function receiptUrl(evidence,task){
  const source=task.draft.split('\n').find(line=>line.startsWith('Source: ')).slice(8);
  const urls=evidence.links.map(l=>{try{return new URL(l.href,'https://pump.fun').href;}catch{return '';}});
  const sourceCall='https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id;
- if(!normalize(evidence.text).includes(normalize(task.draft.split('\n')[0]))||!urls.includes(source)||!urls.includes(sourceCall))throw Error('UNVERIFIED_PUBLICATION_CONTENT');
+ // Profile cards can render URLs as plain text. Require the full draft in
+ // that case; linked cards still require the exact attribution URLs.
+ const completeText=normalize(evidence.text).includes(normalize(task.draft));
+ if(!completeText&&(!normalize(evidence.text).includes(normalize(task.draft.split('\n')[0]))||!urls.includes(source)||!urls.includes(sourceCall)))throw Error('UNVERIFIED_PUBLICATION_CONTENT');
  const own=[...new Set(evidence.links.filter(l=>l.name==="Open "+ACCOUNT+"'s callout").map(l=>verifiedUrl(l.href,task.mint)).filter(url=>new URL(url).searchParams.get('highlight_callout')!==task.signal_id))];
  if(own.length!==1)throw Error('UNVERIFIED_PUBLICATION_RECEIPT');return own[0];
 }

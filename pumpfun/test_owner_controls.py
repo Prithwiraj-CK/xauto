@@ -46,6 +46,14 @@ class OwnerControls(unittest.TestCase):
                 self.assertTrue(c.extension_action('tick',{'identity':{'account':'Sinclair6969','wallet':oc.WALLET}})['needs_review'])
                 self.assertFalse(json.loads((Path(folder)/'pump-publisher-readiness.json').read_text())['ready'])
 
+    def test_recovered_queue_clears_pause_without_starting_trading(self):
+        with tempfile.TemporaryDirectory() as folder,patch.object(oc,'DIR',Path(folder)):
+            c=self.fixture(folder,blocked=True)
+            with patch.object(c,'command',return_value={'needs_review':False}):
+                self.assertEqual(c.extension_action('tick',{'identity':{'account':'Sinclair6969','wallet':oc.WALLET}}),{'task':None})
+            self.assertFalse(c.blocked)
+            self.assertEqual(c.jobs,{})
+
 class PendingStart(unittest.TestCase):
     body={'confirmation':'START','accept_application_limits':True}
     def fixture(self,folder):

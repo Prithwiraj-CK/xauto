@@ -92,3 +92,11 @@ test('confirmed buy receipt is persisted with copy and cannot be claimed twice',
   assert.equal(q.claim(),undefined);
  }finally{cleanup();}
 });
+test('real profile plain-text attribution and callouts URL verify the same post',()=>{
+ const own='a332da20-908c-4979-b24d-375384c3a5d4';
+ const href='https://pump.fun/callouts/'+mint+'/'+own;
+ const evidence={text:'Sinclair6969 '+task.draft,links:[{href,name:"Open Sinclair6969's callout"}]};
+ assert.equal(receiptUrl(evidence,task),'https://pump.fun/coin/'+mint+'?highlight_callout='+own);
+ assert.throws(()=>receiptUrl({...evidence,text:task.draft.split('\n')[0]},task),/UNVERIFIED_PUBLICATION_CONTENT/);
+ assert.throws(()=>receiptUrl({...evidence,links:[{href,name:"Open somebodyelse's callout"}]},task),/UNVERIFIED_PUBLICATION_RECEIPT/);
+});

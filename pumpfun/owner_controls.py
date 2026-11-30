@@ -134,7 +134,13 @@ class Controls:
                 if identity.get('wallet')==WALLET:self.wallet_verified=True
                 if not self.wallet_verified:return {'require_profile':True}
                 if self.blocked:
-                    self.connected=False;self.write_heartbeat(False);return {'needs_review':True}
+                    # A verified receipt recovery resolves the queue, not a
+                    # permanent in-memory pause. Never clear unresolved work.
+                    try:self.blocked=self.command('extension-queue.mjs',[str(self.root)],{'action':'status'}).get('needs_review',True)
+                    except Exception:self.blocked=True
+                    if self.blocked:
+                        self.connected=False;self.write_heartbeat(False);return {'needs_review':True}
+                    self.notice='Publication review resolved. Pump connection verified.'
                 self.connected=True;self.last_tick=time.time();self.write_heartbeat(True)
                 if self.active:return {'task':None}
                 # Claiming cannot occur until the OWNER has enabled money mode.
