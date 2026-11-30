@@ -63,3 +63,22 @@ test('shortened rendered links are verified by href; a source call is never our 
  assert.throws(()=>receiptUrl({...evidence,links:evidence.links.slice(0,2)},task),/UNVERIFIED_PUBLICATION_RECEIPT/);
  assert.throws(()=>receiptUrl({...evidence,links:evidence.links.slice(1)},task),/UNVERIFIED_PUBLICATION_CONTENT/);
 });
+
+test('reviewed pre-submission failure preserves history and never retries the old post',()=>{
+ const {q,cleanup}=fixture();try{
+  q.claim();q.fail(id,'EXTENSION_PUBLISHING_FAILED');
+  assert.equal(q.hasUnresolved(),true);
+  q.reviewBlocked(id,'GENERIC_HOLDING_NOTICE_FIXED');
+  assert.equal(q.hasUnresolved(),false);assert.equal(q.claim(),undefined);
+  const old=JSON.parse(q.db.prepare('SELECT prior_attempt FROM pump_publication_reviews').get().prior_attempt);
+  assert.equal(old.state,'blocked');assert.equal(old.error,'EXTENSION_PUBLISHING_FAILED');
+  assert.equal(q.db.prepare('SELECT state FROM pump_publication_tasks').get().state,'reviewed_skipped');
+ }finally{cleanup();}
+});
+test('a possibly submitted call cannot be cleared through the pre-submission review',()=>{
+ const {q,cleanup}=fixture();try{
+  q.claim();q.submitting(id);q.fail(id,'NETWORK_TIMEOUT');
+  assert.throws(()=>q.reviewBlocked(id,'GENERIC_HOLDING_NOTICE_FIXED'),/ONLY_PRE_SUBMISSION/);
+  assert.equal(q.hasUnresolved(),true);
+ }finally{cleanup();}
+});
