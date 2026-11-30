@@ -210,11 +210,28 @@ def register_publication(signal_id,platform,url):
   c.execute('INSERT OR IGNORE INTO paper(signal_id,published_at,status,rules) VALUES (?,?,?,?)',(signal_id,now,'waiting',json.dumps(CONFIG)))
   notify.enqueue(c,'publication:'+platform+':'+url,'Publication recorded · '+platform,f"Source: {sig['source']}\nMint: {sig['mint']}\nURL: {url}\nPublication: {utc(now)}\nPaper ledger scheduled. Pump-only workflow; X engagement disabled. Operator-attested publication.")
  return {'recorded':True,'verification':'operator-attested URL; actual posting is not performed by the dashboard'}
+def recover_publication_receipts():
+ # A browser timeout is not a failed post. Reconcile against our public
+ # profile, requiring exact mint + full text + unique own callout ID.
+ # This path never submits or retries a callout.
+ execution_db=ROOT/'data/execution.sqlite3'
+ if not execution_db.exists():return []
+ try:
+  with sqlite3.connect(execution_db) as c:
+   if not c.execute("SELECT 1 FROM sqlite_master WHERE name='pump_publication_tasks'").fetchone():return []
+   if not c.execute("SELECT 1 FROM pump_publication_tasks WHERE state='uncertain' LIMIT 1").fetchone():return []
+  from publication_recovery import recover,PROFILE
+  return recover(ROOT,extract(fetch_profile(PROFILE)))
+ except Exception as e:
+  with conn() as c:c.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',('publication_recovery_error',type(e).__name__))
+  return []
+
 def worker():
  while True:
   try:
    with conn() as c:paused=c.execute("SELECT value FROM meta WHERE key='paused'").fetchone()[0]=='true'
    if not paused:source_cycle()
+   recover_publication_receipts()
    price_cycle()
    report_events()
    notify.flush(conn)
