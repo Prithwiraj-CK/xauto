@@ -64,7 +64,7 @@ def source_cycle():
      draft=f"{source['name']} called this on Pump.fun at {capstr}.\n\n{row['mint']}\nSource: {source['profile']}\nCall: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}"
      c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,'ready' if fresh else 'baseline',draft))
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
-     notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nDraft with public shoutout:\n{signal['draft']}\n\nPublishing pending. Live buy/sell inactive. Requested plan: $2, +10% price target.")
+     notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nDraft with public shoutout:\n{signal['draft']}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")
     c.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?,?)',(source['name'],utc(),'ok (partial profile coverage)',len(rows)))
   except Exception as e:
    with conn() as c:
