@@ -46,4 +46,42 @@ class OwnerControls(unittest.TestCase):
                 self.assertTrue(c.extension_action('tick',{'identity':{'account':'Sinclair6969','wallet':oc.WALLET}})['needs_review'])
                 self.assertFalse(json.loads((Path(folder)/'pump-publisher-readiness.json').read_text())['ready'])
 
+class PendingStart(unittest.TestCase):
+    body={'confirmation':'START','accept_application_limits':True}
+    def fixture(self,folder):
+        c=OwnerControls().fixture(folder)
+        c.state=lambda:{'wallet_verified':True,'extension_connected':False,'signer_configured':True,'live_authorized':False}
+        return c
+    def test_owner_can_request_start_while_disconnected_without_launching_a_process(self):
+        with tempfile.TemporaryDirectory() as folder,patch.object(oc.threading,'Thread') as thread,patch.object(oc.subprocess,'Popen') as launch:
+            c=self.fixture(folder);c.owner_action('start',self.body)
+            self.assertTrue(c.pending_start);launch.assert_not_called();thread.return_value.start.assert_called_once()
+            with self.assertRaisesRegex(ValueError,'ALREADY_RUNNING'):c.owner_action('start',self.body)
+            c.owner_action('stop',{'confirmation':'STOP'})
+            self.assertFalse(c.pending_start);launch.assert_not_called()
+    def test_only_fresh_proven_connection_releases_the_owner_request(self):
+        with tempfile.TemporaryDirectory() as folder:
+            c=self.fixture(folder);request=c.pending_start=object();c.connected=True;c.wallet_verified=True;c.last_tick=100
+            with patch.object(oc.time,'time',return_value=110),patch.object(c,'owner_action') as launch:
+                c.wait_for_connection(self.body,request)
+                launch.assert_called_once_with('start',self.body);self.assertFalse(c.pending_start)
+    def test_stale_connection_times_out_without_launch_and_cancelled_request_cannot_reappear(self):
+        with tempfile.TemporaryDirectory() as folder:
+            c=self.fixture(folder);request=c.pending_start=object();c.connected=True;c.wallet_verified=True;c.last_tick=0
+            with patch.object(oc.time,'time',return_value=100),patch.object(oc.time,'monotonic',side_effect=[0,1,91]),patch.object(oc.time,'sleep'),patch.object(c,'owner_action') as launch:
+                c.wait_for_connection(self.body,request);launch.assert_not_called();self.assertFalse(c.pending_start)
+            newer=c.pending_start=object()
+            with patch.object(c,'owner_action') as launch:
+                c.wait_for_connection(self.body,request);launch.assert_not_called();self.assertIs(c.pending_start,newer)
+    def test_review_block_cannot_be_bypassed_by_pending_start(self):
+        with tempfile.TemporaryDirectory() as folder,patch.object(oc.threading,'Thread') as thread:
+            c=self.fixture(folder);c.blocked=True
+            with self.assertRaisesRegex(ValueError,'PUBLICATION_REVIEW'):c.owner_action('start',self.body)
+            thread.assert_not_called()
+    def test_browser_button_remains_clickable_during_connection_gap_but_not_pending_or_blocked(self):
+        fn=oc.PAGE.split('function buttons(){',1)[1].split("for(const id",1)[0]
+        script="const fields={};const document={querySelector:k=>fields[k]||(fields[k]={checked:true})};let state={wallet_verified:true,owner_assigned:true,policy_format_accepted:true,signer_configured:true,extension_connected:false,jobs:{},live_authorized:false};function buttons(){"+fn+"buttons();const normal=fields['#start'].disabled;state.jobs={start:'waiting_for_connection'};buttons();const waiting=fields['#start'].disabled;state.jobs={};state.publication_blocked=true;buttons();console.log(JSON.stringify([normal,waiting,fields['#start'].disabled]));"
+        result=subprocess.run(['node','--input-type=commonjs'],input=script,text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr);self.assertEqual(json.loads(result.stdout),[False,True,True])
+
 if __name__=='__main__':unittest.main()

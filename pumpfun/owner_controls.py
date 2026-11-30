@@ -29,8 +29,8 @@ def confirmed_action(action,body):
 class Controls:
     def __init__(self,root=ROOT):
         self.root=Path(root).resolve();self.lock=threading.RLock();self.jobs={}
-        self.token=secrets.token_urlsafe(32);self.active=None;self.connected=False;self.last_tick=0
-        self.wallet_verified=False;self.blocked=False;self.notice='Install and connect the Pump-only extension. Trading is off.'
+        self.token=secrets.token_urlsafe(32);self.active=None;self.connected=False;self.last_tick=0;self.pending_start=False
+        self.wallet_verified=False;self.blocked=False;self.notice='Trading is off. Start waits up to 90 seconds for a verified Pump connection. Keep your connected Pump tab open.'
         self.node=shutil.which('node');self.meta={};self.meta_at=0
         spec=json.loads((self.root/'pump-extension/connection.json').read_text())
         self.extension_id=spec['extension_id'];self.extension_origin=spec['origin']
@@ -70,20 +70,29 @@ class Controls:
                     'policy_format_accepted':review.get('provider',{}).get('schema_accepted',False),
                     'signer_configured':meta.get('additional_signers',0)==1 and bool(self.private('privy-delegation-receipt.json')),
                     'live_authorized':authorization.get('live_authorized',False),
-                    'jobs':{name:('running' if p.poll() is None else 'completed' if p.returncode==0 else 'failed') for name,p in self.jobs.items()},
+                    'jobs':{**{name:('running' if p.poll() is None else 'completed' if p.returncode==0 else 'failed') for name,p in self.jobs.items()},**({'start':'waiting_for_connection'} if self.pending_start else {})},
+                    'publication_blocked':self.blocked,
                     'notice':self.notice,'extension_id':self.extension_id}
     def owner_action(self,action,body):
         if not confirmed_action(action,body):raise ValueError('EXPLICIT_OWNER_CONFIRMATION_REQUIRED')
         with self.lock:
             state=self.state()
             if action=='stop':
+                if self.pending_start:
+                    self.pending_start=False;self.notice='Pending start cancelled. Trading remains off.';return
                 p=self.jobs.get('start')
                 if not p or p.poll() is not None:raise ValueError('NO_MANAGED_LIVE_WORKER')
                 p.send_signal(signal.SIGINT);self.notice='Stopping. Open positions are not liquidated.';return
             if action not in ('grant','start'):raise ValueError('UNKNOWN_OWNER_ACTION')
-            if any(p.poll() is None for p in self.jobs.values()):raise ValueError('OWNER_ACTION_ALREADY_RUNNING')
-            if not state['wallet_verified'] or not state['extension_connected']:raise ValueError('VERIFY_WALLET_AND_CONNECT_EXTENSION_FIRST')
-            if action=='start' and (not state['signer_configured'] or state['live_authorized']):raise ValueError('SIGNER_MISSING_OR_ALREADY_ACTIVE')
+            if self.pending_start or any(p.poll() is None for p in self.jobs.values()):raise ValueError('OWNER_ACTION_ALREADY_RUNNING')
+            if not state['wallet_verified']:raise ValueError('VERIFY_WALLET_FIRST')
+            if action=='start':
+                if not state['signer_configured'] or state['live_authorized']:raise ValueError('SIGNER_MISSING_OR_ALREADY_ACTIVE')
+                if self.blocked:raise ValueError('PUBLICATION_REVIEW_REQUIRED')
+                if not state['extension_connected']:
+                    self.pending_start=object();self.notice='Your Start request is waiting for a fresh Pump connection (up to 90 seconds). Keep the connected Pump tab open. Stop cancels this request.'
+                    threading.Thread(target=self.wait_for_connection,args=(dict(body),self.pending_start),daemon=True).start();return
+            elif not state['extension_connected']:raise ValueError('CONNECT_EXTENSION_FIRST')
             args=['--grant-reviewed-policy' if action=='grant' else '--start-live','--accept-application-enforced-limits','--root',str(self.root)]
             p=subprocess.Popen([self.node,str(self.root/'signing/privy/owner-setup.mjs'),*args],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
             self.jobs[action]=p;self.notice='Owner-requested '+action+' is running.'
@@ -99,6 +108,23 @@ class Controls:
                 with self.lock:
                     self.meta_at=0;self.notice=('Owner-requested '+action+' completed.' if p.returncode==0 else 'Owner-requested '+action+' failed; trading status must be checked.'+((' '+last_error) if last_error else ''))
             threading.Thread(target=finish,daemon=True).start()
+    def wait_for_connection(self,body,request):
+        deadline=time.monotonic()+90
+        while time.monotonic()<deadline:
+            with self.lock:
+                if self.pending_start is not request:return
+                if self.blocked:
+                    self.pending_start=False;self.notice='Publication review required. Pending start cancelled.';return
+                if self.connected and self.wallet_verified and 0<=time.time()-self.last_tick<=30:
+                    self.pending_start=False
+                    try:self.owner_action('start',body)
+                    except Exception:self.notice='Start did not complete. Check connection and retry.'
+                    return
+            time.sleep(1)
+        with self.lock:
+            if self.pending_start is request:
+                self.pending_start=False;self.notice='No fresh Pump connection within 90 seconds. Trading remains off. Reconnect the extension, then click Start again.'
+
     def extension_action(self,action,body):
         with self.lock:
             if action=='tick':
@@ -136,7 +162,7 @@ body{font:17px/1.5 system-ui;background:#111b17;color:#eef5ef;max-width:840px;ma
 <button id="start" disabled>Start real-money trading</button><button id="stop" disabled>Stop trading worker</button><p>Stopping does not sell open positions.</p><p id="notice"></p>
 <script nonce="__NONCE__">const csrf='__NONCE__';let state={};
 async function refresh(){const r=await fetch('/api/state');state=await r.json();document.querySelector('#state').textContent=['Wallet: '+(state.wallet_verified?'verified':'not verified'),'Pump tab: '+(state.extension_connected?'connected':'not connected'),'Signing permission: '+(state.signer_configured?'configured':'not granted'),'Trading: '+(state.live_authorized?'ACTIVE':'OFF'),state.notice].join('\n');buttons();}
-function buttons(){const connected=state.extension_connected&&state.wallet_verified;const busy=Object.values(state.jobs||{}).includes('running');document.querySelector('#grant').disabled=!connected||!state.owner_assigned||!state.policy_format_accepted||!document.querySelector('#accept').checked||busy;document.querySelector('#start').disabled=!connected||!state.signer_configured||!document.querySelector('#accept').checked||!document.querySelector('#money').checked||busy||state.live_authorized;document.querySelector('#stop').disabled=state.jobs?.start!=='running';}
+function buttons(){const connected=state.extension_connected&&state.wallet_verified;const busy=Object.values(state.jobs||{}).some(v=>v==='running'||v==='waiting_for_connection');document.querySelector('#grant').disabled=!connected||!state.owner_assigned||!state.policy_format_accepted||!document.querySelector('#accept').checked||busy;document.querySelector('#start').disabled=!state.wallet_verified||state.publication_blocked||!state.signer_configured||!document.querySelector('#accept').checked||!document.querySelector('#money').checked||busy||state.live_authorized;document.querySelector('#stop').disabled=!['running','waiting_for_connection'].includes(state.jobs?.start);}
 for(const id of ['accept','money'])document.querySelector('#'+id).onchange=buttons;
 for(const action of ['grant','start','stop'])document.querySelector('#'+action).onclick=async()=>{const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Setup-CSRF':csrf},body:JSON.stringify({confirmation:action==='grant'?'GRANT':action==='start'?'START':'STOP',accept_application_limits:document.querySelector('#accept').checked})});document.querySelector('#notice').textContent=r.ok?'Request sent. Checking actual state…':'Request rejected. Check connection and approvals.';await refresh();};
 refresh();setInterval(refresh,5000);</script></body></html>'''
