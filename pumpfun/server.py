@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Local-only call monitor and prospective paper ledger. Never executes trades."""
-import argparse,csv,io,json,os,re,sqlite3,threading,time,urllib.request,urllib.parse
+import argparse,csv,io,json,os,re,sqlite3,threading,time,urllib.request,urllib.parse,urllib.error
 from datetime import datetime,timezone
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +24,52 @@ def init():
 def request_json(url):
  req=urllib.request.Request(url,headers={'User-Agent':'SinclairCallDesk/1.0'})
  with urllib.request.urlopen(req,timeout=20) as r:return json.load(r)
+def fetch_profile(url,opener=None,clock=None):
+ opener=opener or urllib.request.urlopen;clock=clock or time.monotonic
+ deadline=clock()+12
+ for attempt in range(2):
+  try:
+   remaining=deadline-clock()
+   if remaining<=0:raise TimeoutError('Profile request deadline')
+   req=urllib.request.Request(url,headers={'User-Agent':'SinclairCallDesk/1.0'})
+   with opener(req,timeout=min(6,remaining)) as response:
+    chunks=[];size=0
+    while True:
+     if clock()>=deadline:raise TimeoutError('Profile read deadline')
+     chunk=response.read1(65536)
+     if not chunk:break
+     size+=len(chunk)
+     if size>16*1024*1024:raise ValueError('Profile response too large')
+     chunks.append(chunk)
+    return b''.join(chunks).decode()
+  except urllib.error.HTTPError as e:
+   if e.code<500 or attempt or clock()>=deadline:raise
+  except (urllib.error.URLError,TimeoutError):
+   if attempt or clock()>=deadline:raise
+ raise TimeoutError('Profile request deadline')
+
+def flight_json_values(text):
+ # React Flight text records carry a UTF-8 byte count, not a line count.
+ # Their raw newlines must not hide the JSON record immediately after them.
+ data=text.encode('utf-8');offset=0
+ while offset<len(data):
+  colon=data.find(b':',offset)
+  if colon<0:return
+  start=colon+1
+  if data[start:start+1]==b'T':
+   comma=data.find(b',',start)
+   if comma<0:return
+   try:size=int(data[start+1:comma],16)
+   except ValueError:return
+   offset=comma+1+size
+   if offset>len(data):return
+   continue
+  end=data.find(b'\n',start)
+  if end<0:end=len(data)
+  try:yield json.loads(data[start:end])
+  except ValueError:pass
+  offset=end+1
+
 def extract(html):
  chunks=[]
  for s in re.findall(r'<script[^>]*>(.*?)</script>',html,re.S):
@@ -41,9 +87,7 @@ def extract(html):
    for child in v.values():walk(child)
   elif isinstance(v,list):
    for child in v:walk(child)
- for line in ''.join(chunks).splitlines():
-  try:walk(json.loads(line.split(':',1)[1]))
-  except (ValueError,IndexError):pass
+ for value in flight_json_values(''.join(chunks)):walk(value)
  return list(rows.values())
 def source_cycle():
  expire_signals()
@@ -51,7 +95,7 @@ def source_cycle():
  start_ts=datetime.fromisoformat(started).timestamp()
  for source in CONFIG['watchlist']:
   try:
-   with urllib.request.urlopen(source['profile'],timeout=25) as r:html=r.read().decode()
+   html=fetch_profile(source['profile'])
    rows=extract(html);now=time.time()
    with conn() as c:
     for row in rows:
@@ -65,10 +109,17 @@ def source_cycle():
      c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,'ready' if fresh else 'baseline',draft))
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
      notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nDraft with public shoutout:\n{signal['draft']}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")
-    c.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?,?)',(source['name'],utc(),'ok (partial profile coverage)',len(rows)))
+    old=c.execute('SELECT status FROM sources WHERE name=?',(source['name'],)).fetchone()
+    status='ok (partial profile coverage)' if rows else 'No callouts extracted; coverage unavailable'
+    if old and not old[0].startswith('ok') and rows:
+     notify.enqueue(c,'source-recovered:'+source['name']+':'+str(int(now//3600)),'Source monitoring recovered',source['name']+': profile fetch and parsing succeeded; '+str(len(rows))+' visible callouts checked. Profile coverage remains partial.')
+    if not rows and (not old or old[0]!=status):
+     notify.enqueue(c,'source-empty:'+source['name']+':'+str(int(now//3600)),'Source coverage unavailable',source['name']+': the profile returned no extractable Solana callouts. This is not evidence of no new calls.')
+    c.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?,?)',(source['name'],utc(),status,len(rows)))
   except Exception as e:
    with conn() as c:
     safe_error=f'{type(e).__name__}'+(f' HTTP {e.code}' if hasattr(e,'code') else '')
+    if isinstance(e,urllib.error.URLError) and not hasattr(e,'code'):safe_error+=' ('+type(e.reason).__name__+')'
     old=c.execute('SELECT status FROM sources WHERE name=?',(source['name'],)).fetchone()
     if not old or old[0]!=safe_error:
      notify.enqueue(c,'source-error:'+source['name']+':'+str(int(time.time()//3600)),'Source monitoring issue',source['name']+': '+safe_error+'; coverage may be incomplete.')
