@@ -12,3 +12,9 @@ The owner changed this workflow on 29 November 2026:
 - Never put credentials in source, logs, tool output or dashboard responses. Never handle wallet private keys or seed phrases. Turnkey and Privy service API credentials belong outside the repo.
 
 - Owner cost choice on 29 November 2026: no custom live network-fee, account-rent amount or slippage caps. Accept account rent only when its recovery to the same wallet is verified. A quote field named rent is not recovery evidence. Do not restore declined caps. The $2 gross entry and $30/15-entry daily limits remain.
+
+Owner copy direction, 30 November 2026:
+- Public Pump callouts must not identify followed callers, say "following", or include their profile/callout tracking links.
+- Keep source provenance in private records and Discord operational details. Public previews must exclude the internal provenance envelope.
+- Public copy should be short and coin-focused. Distinguish a narrative hypothesis from verified news or a proven project relationship.
+- Use original evidence links where available and our confirmed transaction as position proof. Never invent catalysts, endorsements, entry prices, profits or synthetic proof images.

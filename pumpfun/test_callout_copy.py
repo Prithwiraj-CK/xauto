@@ -1,21 +1,26 @@
 import unittest
-from callout_copy import source_draft
+from callout_copy import source_draft, public_draft
 
 class CalloutCopy(unittest.TestCase):
- def test_keeps_source_reason_and_evidence_without_claiming_our_entry(self):
+ def test_public_copy_has_coin_angle_but_no_caller_or_entry_claim(self):
+  source={'name':'slingoor','profile':'https://pump.fun/profile/caller'}
+  row={'mint':'mint','calloutId':'id','coin':{'symbol':'BATHTUB'},'thesis':'paired to that goddamn duck','calledOutAtMcap':17039}
+  audit=source_draft(source,row);text=public_draft(audit)
+  self.assertIn('$BATHTUB — watching the duck-pairing angle.',text)
+  self.assertIn('CA: mint',text)
+  for private in ['slingoor','Following','Source:','highlight_callout=','17,039']:
+   self.assertNotIn(private,text)
+  self.assertIn('Source: https://pump.fun/profile/caller',audit)
+  self.assertIn('Call: https://pump.fun/coin/mint?highlight_callout=id',audit)
+ def test_missing_evidence_does_not_become_a_fake_catalyst(self):
   source={'name':'Caller','profile':'https://pump.fun/profile/caller'}
-  row={'mint':'mint','calloutId':'id','thesis':'Claim\nhttps://example.com/original','calledOutAtMcap':55124,'mediaUrl':'https://socialimages.pump.fun/chart'}
-  text=source_draft(source,row)
-  self.assertIn('“Claim\nhttps://example.com/original”',text)
-  self.assertIn('not our entry',text)
-  self.assertIn('Source attachment (not independently verified)',text)
-  self.assertIn('Call: https://pump.fun/coin/mint?highlight_callout=id',text)
-  self.assertNotIn('Our buy',text)
- def test_missing_material_and_oversized_thesis_do_not_invent_proof(self):
+  row={'mint':'mint','calloutId':'id','thesis':'WOW ISNT THIS INSANE','mediaUrl':'https://evil.example/chart'}
+  text=public_draft(source_draft(source,row))
+  self.assertEqual(text,'This coin — on watch.\n\nChart: https://pump.fun/coin/mint\nCA: mint')
+  row['thesis']='Caller told everyone to buy this coin'
+  self.assertNotIn('Caller',public_draft(source_draft(source,row)))
+ def test_long_copy_is_bounded_and_image_not_claimed_as_verified(self):
   source={'name':'Caller','profile':'https://pump.fun/profile/caller'}
-  row={'mint':'mint','calloutId':'id','mediaUrl':'https://evil.example/chart','calledOutAtMcap':float('nan')}
-  text=source_draft(source,row)
-  self.assertIn('no written thesis',text);self.assertNotIn('evil.example',text);self.assertNotIn('market cap',text)
-  row['thesis']='reason '*1000
-  text=source_draft(source,row)
-  self.assertLess(len(text),2000);self.assertIn('continued in source',text)
+  row={'mint':'mint','calloutId':'id','thesis':'reason '*1000,'mediaUrl':'https://socialimages.pump.fun/chart'}
+  text=public_draft(source_draft(source,row))
+  self.assertLess(len(text),1000);self.assertIn('Context image (unverified)',text)

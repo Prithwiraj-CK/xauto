@@ -3,9 +3,19 @@ import {DatabaseSync} from 'node:sqlite';
 export const ACCOUNT='Sinclair6969';
 export const PUMP_WALLET='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
 export const normalize=text=>text.replace(/\s+/g,' ').trim();
+const INTERNAL_MARKER='\n\n[Internal provenance — never publish]\n';
+export function anonymousCopy(task){
+ const draft=task.draft.includes(INTERNAL_MARKER)?task.draft.split(INTERNAL_MARKER)[0]:
+  'On watch.\n\nChart: https://pump.fun/coin/'+task.mint+'\nCA: '+task.mint;
+ if(/Following |\btake \(quoted\)|Source:|highlight_callout=|pump\.fun\/(profile|callouts)\//i.test(draft))throw Error('PRIVATE_PROVENANCE_IN_PUBLIC_COPY');
+ return draft;
+}
 export function validTask(task){
  if(!task||!/^\w[\w-]{0,199}$/.test(task.signal_id)||!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(task.mint))throw Error('INVALID_PUBLICATION_TASK');
- if(typeof task.draft!=='string'||task.draft.length>2000||!normalize(task.draft)||!task.draft.includes('Source: https://pump.fun/profile/')||!task.draft.includes('https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id))throw Error('SOURCE_ATTRIBUTION_REQUIRED');
+ if(typeof task.draft!=='string'||task.draft.length>2000||!normalize(task.draft))throw Error('SOURCE_ATTRIBUTION_REQUIRED');
+ const audit=task.draft.includes('Source: https://pump.fun/profile/')&&task.draft.includes('https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id);
+ const publicCopy=task.draft.includes('CA: '+task.mint)&&/Our buy transaction: https:\/\/solscan.io\/tx\/[1-9A-HJ-NP-Za-km-z]{64,88}(?:\s|$)/.test(task.draft);
+ if(!audit&&!publicCopy)throw Error('SOURCE_ATTRIBUTION_REQUIRED');
  return task;
 }
 export function verifiedUrl(href,mint){
@@ -19,13 +29,14 @@ export function verifiedUrl(href,mint){
 }
 export function receiptUrl(evidence,task){
  validTask(task);
- const source=task.draft.split('\n').find(line=>line.startsWith('Source: ')).slice(8);
+ const source=task.draft.split('\n').find(line=>line.startsWith('Source: '))?.slice(8);
  const urls=evidence.links.map(l=>{try{return new URL(l.href,'https://pump.fun').href;}catch{return '';}});
  const sourceCall='https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id;
  // Profile cards can render URLs as plain text. Require the full draft in
  // that case; linked cards still require the exact attribution URLs.
  const completeText=normalize(evidence.text).includes(normalize(task.draft));
- if(!completeText&&(!normalize(evidence.text).includes(normalize(task.draft.split('\n')[0]))||!urls.includes(source)||!urls.includes(sourceCall)))throw Error('UNVERIFIED_PUBLICATION_CONTENT');
+ const linkedProof=!!source&&normalize(evidence.text).includes(normalize(task.draft.split('\n')[0]))&&urls.includes(source)&&urls.includes(sourceCall);
+ if(!completeText&&!linkedProof)throw Error('UNVERIFIED_PUBLICATION_CONTENT');
  const own=[...new Set(evidence.links.filter(l=>l.name==="Open "+ACCOUNT+"'s callout").map(l=>verifiedUrl(l.href,task.mint)).filter(url=>new URL(url).searchParams.get('highlight_callout')!==task.signal_id))];
  if(own.length!==1)throw Error('UNVERIFIED_PUBLICATION_RECEIPT');return own[0];
 }
@@ -44,6 +55,8 @@ export class PublicationQueue{
     AND NOT EXISTS(SELECT 1 FROM pump_publisher_attempts a WHERE a.signal_id=t.signal_id)
     ORDER BY t.created_at LIMIT 1`).get();
    if(row){
+    validTask(row); // Check the private audit envelope before removing it.
+    row.draft=anonymousCopy(row);
     // Append proof only from the reconciled position, never from source claims.
     if(/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(row.entry_signature)){
      row.draft+='\n\nOur buy transaction: https://solscan.io/tx/'+row.entry_signature;

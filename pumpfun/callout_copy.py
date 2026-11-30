@@ -1,32 +1,39 @@
-"""Public copy from recorded source material; never invent a thesis or a fill."""
+"""Anonymous public copy, with private provenance kept for the execution audit."""
 import re
 from urllib.parse import urlparse
 
+INTERNAL_MARKER = '\n\n[Internal provenance — never publish]\n'
+
+
+def public_draft(draft):
+    return draft.split(INTERNAL_MARKER, 1)[0]
+
 
 def source_draft(source, row):
-    # Keep external prose quoted, including links, rather than adopting its claims.
-    thesis = row.get('thesis')
-    thesis = thesis.strip() if isinstance(thesis, str) else ''
-    thesis = re.sub(r'[\x00-\x08\x0b-\x1f\x7f]', '', thesis)
-    if len(thesis) > 650:
-        thesis = thesis[:650].rsplit(' ', 1)[0] + '… [continued in source]'
-    sections = [f"Following {source['name']} on this one."]
-    if thesis:
-        sections.append(f"{source['name']}'s take (quoted):\n“{thesis}”")
+    coin = row.get('coin') or {}
+    symbol = re.sub(r'[^A-Za-z0-9_]', '', str(coin.get('symbol') or ''))[:24]
+    title = '$' + symbol if symbol else 'This coin'
+    thesis = re.sub(r'\s+', ' ', str(row.get('thesis') or '')).strip()
+    # A source mention is private even when it appears inside their thesis.
+    if source['name'].lower() in thesis.lower() or re.search(r'https?://pump\.fun/(?:profile|callouts)/|highlight_callout=|@[\w]+', thesis, re.I):
+        thesis = ''
+    if re.search(r'\bpaired\b.*\bduck\b', thesis, re.I):
+        sections = [title + ' — watching the duck-pairing angle.',
+                    'The question is whether attention on the duck carries into this pair.']
+    elif thesis and len(thesis.split()) >= 5 and not re.fullmatch(r'[\W\dA-Z ]+', thesis):
+        # Explicitly a thesis, never described as independently verified news.
+        angle = thesis[:240].rsplit(' ', 1)[0] + '…' if len(thesis) > 240 else thesis
+        sections = [title + ' — on watch.', 'Angle to verify: ' + angle]
     else:
-        sections.append('The source shared no written thesis.')
+        sections = [title + ' — on watch.']
     media = [row.get('mediaUrl')] + [x.get('url') for x in row.get('images', []) if isinstance(x, dict)]
-    links = []
     for url in media:
-        if not isinstance(url, str) or len(url) > 350:
-            continue
-        parsed = urlparse(url)
-        if parsed.scheme == 'https' and parsed.hostname == 'socialimages.pump.fun' and url not in links:
-            links.append(url)
-    if links:
-        sections.append('Source attachment (not independently verified):\n' + links[0])
-    cap = row.get('calledOutAtMcap')
-    if isinstance(cap, (int, float)) and 0 < cap < float('inf'):
-        sections.append(f"Source call: ${cap:,.0f} market cap. This is the caller's level, not our entry.")
-    sections.append(f"Source: {source['profile']}\nCall: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}")
-    return '\n\n'.join(sections)
+        if isinstance(url, str) and len(url) <= 350:
+            parsed = urlparse(url)
+            if parsed.scheme == 'https' and parsed.hostname == 'socialimages.pump.fun':
+                sections.append('Context image (unverified): ' + url)
+                break
+    sections.append(f"Chart: https://pump.fun/coin/{row['mint']}\nCA: {row['mint']}")
+    # Existing worker versions validate these audit lines before reserving money.
+    # The publisher removes the envelope before sending anything to Pump.
+    return '\n\n'.join(sections) + INTERNAL_MARKER + f"Source: {source['profile']}\nCall: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}"

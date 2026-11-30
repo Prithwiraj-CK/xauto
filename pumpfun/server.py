@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import notify
 import execution
-from callout_copy import source_draft
+from callout_copy import source_draft, public_draft
 os.umask(0o077)
 ROOT=Path(__file__).resolve().parent
 CONFIG=json.loads((ROOT/'config.json').read_text())
@@ -84,7 +84,7 @@ def extract(html):
   if isinstance(v,dict):
    call=v.get('callout')
    if isinstance(call,dict) and call.get('calloutId') and v.get('coinMint') and v.get('chainId')==1399811149:
-    rows[call['calloutId']]={**call,'mint':v['coinMint']}
+    rows[call['calloutId']]={**call,'mint':v['coinMint'],'coin':v.get('coin') or {}}
    for child in v.values():walk(child)
   elif isinstance(v,list):
    for child in v:walk(child)
@@ -109,7 +109,7 @@ def source_cycle():
      draft=source_draft(source,row)
      c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,'ready' if fresh else 'baseline',draft))
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
-     notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nDraft with public shoutout:\n{signal['draft']}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")
+     notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nPublic call preview (caller tracking stays private):\n{public_draft(signal['draft'])}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")
     old=c.execute('SELECT status FROM sources WHERE name=?',(source['name'],)).fetchone()
     status='ok (partial profile coverage)' if rows else 'No callouts extracted; coverage unavailable'
     if old and not old[0].startswith('ok') and rows:

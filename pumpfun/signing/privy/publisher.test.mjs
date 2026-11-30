@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
-import {PublicationQueue,validTask,verifiedUrl,accountVerified,receiptUrl} from './publisher-core.mjs';
+import {PublicationQueue,validTask,verifiedUrl,accountVerified,receiptUrl,anonymousCopy} from './publisher-core.mjs';
 const mint='6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump';
 const id='11111111-1111-4111-8111-111111111111';
 const url='https://pump.fun/coin/'+mint+'?highlight_callout='+id;
@@ -13,7 +13,7 @@ function fixture(){
  const dir=mkdtempSync(join(tmpdir(),'publisher-fixture-')),path=join(dir,'db.sqlite3'),db=new DatabaseSync(path);
  db.exec(`CREATE TABLE live_positions(signal_id TEXT PRIMARY KEY,state TEXT,entry_signature TEXT);
  CREATE TABLE pump_publication_tasks(signal_id TEXT PRIMARY KEY,mint TEXT,draft TEXT,state TEXT,created_at REAL,published_url TEXT);`);
- db.prepare('INSERT INTO live_positions VALUES (?,?,?)').run(id,'open','fixture-confirmed-signature');
+ db.prepare('INSERT INTO live_positions VALUES (?,?,?)').run(id,'open','3'.repeat(88));
  db.prepare('INSERT INTO pump_publication_tasks VALUES (?,?,?,?,?,NULL)').run(id,mint,task.draft,'awaiting_publisher',1);db.close();
  const q=new PublicationQueue(path);return {q,cleanup(){q.close();rmSync(dir,{recursive:true,force:true});}};
 }
@@ -29,7 +29,7 @@ test('publication receipt must identify this mint on Pump, not another URL',()=>
 test('only confirmed, still-open positions may reach the composer',()=>{
  const {q,cleanup}=fixture();try{
   q.db.prepare("UPDATE live_positions SET entry_signature=NULL").run();assert.equal(q.claim(),undefined);
-  q.db.prepare("UPDATE live_positions SET entry_signature='confirmed',state='closed'").run();assert.equal(q.claim(),undefined);
+  q.db.prepare("UPDATE live_positions SET entry_signature='3333333333333333333333333333333333333333333333333333333333333333333333333333333333333333',state='closed'").run();assert.equal(q.claim(),undefined);
   q.db.prepare("UPDATE live_positions SET state='open'").run();assert.equal(q.claim().signal_id,id);
  }finally{cleanup();}
 });
@@ -99,4 +99,14 @@ test('real profile plain-text attribution and callouts URL verify the same post'
  assert.equal(receiptUrl(evidence,task),'https://pump.fun/coin/'+mint+'?highlight_callout='+own);
  assert.throws(()=>receiptUrl({...evidence,text:task.draft.split('\n')[0]},task),/UNVERIFIED_PUBLICATION_CONTENT/);
  assert.throws(()=>receiptUrl({...evidence,links:[{href,name:"Open somebodyelse's callout"}]},task),/UNVERIFIED_PUBLICATION_RECEIPT/);
+});
+test('private tracking is stripped before publication; anonymous receipt needs complete copy',()=>{
+ const sourceDraft='$BATHTUB — on watch.\n\nCA: '+mint+'\n\n[Internal provenance — never publish]\nSource: https://pump.fun/profile/fixture\nCall: '+url;
+ const publicDraft=anonymousCopy({...task,draft:sourceDraft})+'\n\nOur buy transaction: https://solscan.io/tx/'+'3'.repeat(88);
+ assert.ok(!publicDraft.includes('fixture'));assert.ok(!publicDraft.includes('Source:'));
+ const t={...task,draft:publicDraft};validTask(t);
+ const own='22222222-2222-4222-8222-222222222222';
+ const evidence={text:publicDraft,links:[{href:'https://pump.fun/callouts/'+mint+'/'+own,name:"Open Sinclair6969's callout"}]};
+ assert.ok(receiptUrl(evidence,t).endsWith(own));
+ assert.throws(()=>receiptUrl({...evidence,text:publicDraft.split('\n')[0]},t),/UNVERIFIED_PUBLICATION_CONTENT/);
 });
