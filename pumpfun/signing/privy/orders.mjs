@@ -2,7 +2,7 @@
 import {WALLET,SOL} from './validate-transaction.mjs';
 export const USDC='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export async function order(inputMint,outputMint,amount,{fetcher=fetch,taker=true}={}){
- const params=new URLSearchParams({inputMint,outputMint,amount:String(amount)});if(taker)params.set('taker',WALLET);
+ const params=new URLSearchParams({inputMint,outputMint,amount:String(amount),excludeRouters:'jupiterz,dflow,okx'});if(taker)params.set('taker',WALLET);
  const response=await fetcher('https://api.jup.ag/swap/v2/order?'+params,{redirect:'error',signal:AbortSignal.timeout(20000)});
  if(!response.ok)throw Error('QUOTE_REQUEST_REJECTED');const value=await response.json();
  if(value.inputMint!==inputMint||value.outputMint!==outputMint||String(value.inAmount)!==String(amount)||value.errorCode||BigInt(value.outAmount??0)<=0n)throw Error('INVALID_QUOTE_RESPONSE');

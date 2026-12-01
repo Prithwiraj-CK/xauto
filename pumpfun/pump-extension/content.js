@@ -11,8 +11,8 @@ if(!globalThis.sinclairPumpConnector){
   const header=[...document.querySelectorAll('a[href]')].find(a=>visible(a)&&(['View profile','Account'].includes(a.getAttribute('aria-label'))||a.getAttribute('title')==='View profile'));
   const ownWallet=location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture");
   const ownerControls=ownWallet&&buttons(document,'Edit profile').length===1;
-  const menu=document.querySelector('[role="dialog"][aria-label="Account"]');
-  const menuProfile=menu&&[...menu.querySelectorAll('a[href]')].find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&normalized(a.textContent).includes('@'+ACCOUNT));
+  const menus=[document.querySelector('[role="dialog"][aria-label="Account"]'),...document.querySelectorAll('[role="dialog"],[role="menu"]')].filter(Boolean);
+  const menuProfile=menus.flatMap(m=>[...(m.querySelectorAll?.('a[href]')||[])]).find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&normalized(a.textContent).includes('@'+ACCOUNT));
   return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT||ownerControls||menuProfile?ACCOUNT:null,
    wallet:ownWallet?WALLET:null};
  };
@@ -22,7 +22,7 @@ if(!globalThis.sinclairPumpConnector){
   if(!visible(account))return current;
   account.click();
   try{return await wait(()=>{current=identity();return current.account?current:null;});}
-  finally{if(document.querySelector('[role="dialog"][aria-label="Account"]'))account.click();}
+  finally{if(document.querySelector('[role="dialog"][aria-label="Account"]')||account.getAttribute?.('aria-expanded')==='true')account.click();}
  }
  let busy=false;
  async function work(task){

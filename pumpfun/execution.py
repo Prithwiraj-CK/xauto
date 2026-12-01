@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 IST = ZoneInfo('Asia/Kolkata')
-CHARGED = ('reserved', 'submitting', 'uncertain', 'confirmed', 'closed')
+CHARGED = ('reserved', 'submitting', 'blocked', 'uncertain', 'confirmed', 'closed')
 
 
 class Refused(ValueError):
@@ -132,8 +132,8 @@ class Budget:
     def transition(self, signal_id, target, now, signature=None, evidence=None):
         """No timeout can release a submitted reservation. Confirmations need evidence."""
         allowed = {'reserved': {'released', 'submitting'},
-                   'submitting': {'uncertain', 'confirmed', 'failed'},
-                   'uncertain': {'confirmed', 'failed'}, 'confirmed': {'closed'}}
+                   'submitting': {'blocked', 'uncertain', 'confirmed', 'failed'},
+                   'uncertain': {'blocked', 'confirmed', 'failed'}, 'confirmed': {'closed'}}
         with self.connect() as c:
             c.execute('BEGIN IMMEDIATE')
             row = c.execute('SELECT * FROM execution_reservations WHERE signal_id=?', (signal_id,)).fetchone()
@@ -141,6 +141,15 @@ class Budget:
                 raise Refused('INVALID_STATE_TRANSITION')
             if target in {'confirmed', 'failed', 'closed'} and (not signature or not evidence):
                 raise Refused('CHAIN_EVIDENCE_REQUIRED')
+            if target == 'blocked':
+                try:
+                    parsed = json.loads(evidence or 'null')
+                except ValueError:
+                    parsed = None
+                if (signature is not None or row['signature'] is not None or not isinstance(parsed, dict)
+                        or parsed.get('phase') != 'blocked' or parsed.get('signed') is not False
+                        or parsed.get('submitted') is not False):
+                    raise Refused('PREFLIGHT_BLOCK_EVIDENCE_REQUIRED')
             day = datetime.fromtimestamp(now, timezone.utc).astimezone(IST).date().isoformat()
             if target == 'submitting' and day != row['ist_day']:
                 raise Refused('RESERVATION_CROSSED_MIDNIGHT')

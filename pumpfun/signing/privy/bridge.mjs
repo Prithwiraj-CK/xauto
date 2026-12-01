@@ -30,7 +30,7 @@ try{
     if(!reservation||reservation.mint!==request.mint||reservation.state!=='submitting'||reservation.cents!==200)throw Error('NO_ACTIVE_BUDGET_RESERVATION');
     const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     if(reservation.ist_day!==day)throw Error('RESERVATION_CROSSED_MIDNIGHT');
-    const usage=database.prepare("SELECT count(*) AS n,sum(cents) AS cents FROM execution_reservations WHERE ist_day=? AND state IN ('reserved','submitting','uncertain','confirmed','closed')").get(day);
+    const usage=database.prepare("SELECT count(*) AS n,sum(cents) AS cents FROM execution_reservations WHERE ist_day=? AND state IN ('reserved','submitting','blocked','uncertain','confirmed','closed')").get(day);
     if(usage.n>15||usage.cents>3000)throw Error('DAILY_BUY_LIMIT');
    }else{
     const position=database.prepare('SELECT * FROM live_positions WHERE signal_id=?').get(request.signal_id);

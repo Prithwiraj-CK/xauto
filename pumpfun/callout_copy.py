@@ -14,8 +14,10 @@ def source_draft(source, row):
     symbol = re.sub(r'[^A-Za-z0-9_]', '', str(coin.get('symbol') or ''))[:24]
     title = '$' + symbol if symbol else 'This coin'
     thesis = re.sub(r'\s+', ' ', str(row.get('thesis') or '')).strip()
-    # A source mention is private even when it appears inside their thesis.
-    if source['name'].lower() in thesis.lower() or re.search(r'https?://pump\.fun/(?:profile|callouts)/|highlight_callout=|@[\w]+', thesis, re.I):
+    # A source mention or first-person caller claim is private even inside their thesis.
+    if (source['name'].lower() in thesis.lower()
+            or re.search(r'https?://pump\.fun/(?:profile|callouts)/|highlight_callout=|@(?:\[[^\]]*\]\([^)]*\)|[\w]+)', thesis, re.I)
+            or re.search(r"\b(?:i|i['’]m|im|i['’]ve|ive|i['’]ll|i['’]d|my|me|mine|we['’]ve)\b", thesis, re.I)):
         thesis = ''
     if re.search(r'\bpaired\b.*\bduck\b', thesis, re.I):
         sections = [title + ' — watching the duck-pairing angle.',

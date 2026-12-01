@@ -60,7 +60,7 @@ test('Jupiter response alone never supplies chain confirmation',async()=>{
 test('buy sizing requotes above $2 without setting a custom slippage cap',async()=>{
  let requests=0;
  const fetcher=async url=>{
-  const params=new URL(url).searchParams;requests++;assert.equal(params.has('slippageBps'),false);
+  const params=new URL(url).searchParams;requests++;assert.equal(params.has('slippageBps'),false);assert.equal(params.get('excludeRouters'),'jupiterz,dflow,okx');
   const probe=!params.has('taker');
   return {ok:true,json:async()=>({inputMint:params.get('inputMint'),outputMint:params.get('outputMint'),inAmount:params.get('amount'),outAmount:'1000',inUsdValue:probe?100:requests===2?2.0004:1.9999,transaction:probe?null:'unsigned-fixture',taker:probe?null:WALLET,requestId:'fixture'})};
  };

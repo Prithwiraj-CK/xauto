@@ -108,5 +108,14 @@ test('private tracking is stripped before publication; anonymous receipt needs c
  const own='22222222-2222-4222-8222-222222222222';
  const evidence={text:publicDraft,links:[{href:'https://pump.fun/callouts/'+mint+'/'+own,name:"Open Sinclair6969's callout"}]};
  assert.ok(receiptUrl(evidence,t).endsWith(own));
+ const liveCard={text:publicDraft,links:[
+  {href:'/profile/Sinclair6969',name:"Open Sinclair6969's profile"},
+  {href:'/callouts/'+mint+'/'+own,name:'Open post'},
+  {href:'/coin/'+mint+'?highlight_callout='+own,name:'View $BATHTUB'}]};
+ assert.equal(receiptUrl(liveCard,t),'https://pump.fun/coin/'+mint+'?highlight_callout='+own);
+ const otherCard={text:publicDraft,links:[
+  {href:'/profile/somebodyelse',name:"Open somebodyelse's profile"},
+  {href:'/callouts/'+mint+'/'+own,name:'Open post'}]};
+ assert.throws(()=>receiptUrl(otherCard,t),/UNVERIFIED_PUBLICATION_RECEIPT/);
  assert.throws(()=>receiptUrl({...evidence,text:publicDraft.split('\n')[0]},t),/UNVERIFIED_PUBLICATION_CONTENT/);
 });

@@ -37,7 +37,8 @@ export function receiptUrl(evidence,task){
  const completeText=normalize(evidence.text).includes(normalize(task.draft));
  const linkedProof=!!source&&normalize(evidence.text).includes(normalize(task.draft.split('\n')[0]))&&urls.includes(source)&&urls.includes(sourceCall);
  if(!completeText&&!linkedProof)throw Error('UNVERIFIED_PUBLICATION_CONTENT');
- const own=[...new Set(evidence.links.filter(l=>l.name==="Open "+ACCOUNT+"'s callout").map(l=>verifiedUrl(l.href,task.mint)).filter(url=>new URL(url).searchParams.get('highlight_callout')!==task.signal_id))];
+ const author=evidence.links.some(l=>l.name==="Open "+ACCOUNT+"'s profile");
+ const own=[...new Set(evidence.links.filter(l=>l.name==="Open "+ACCOUNT+"'s callout"||(author&&(l.name==='Open post'||/^View \S/.test(l.name||'')))).map(l=>{try{return verifiedUrl(l.href,task.mint);}catch{return null;}}).filter(url=>url&&new URL(url).searchParams.get('highlight_callout')!==task.signal_id))];
  if(own.length!==1)throw Error('UNVERIFIED_PUBLICATION_RECEIPT');return own[0];
 }
 export class PublicationQueue{

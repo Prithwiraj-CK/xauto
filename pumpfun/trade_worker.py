@@ -93,13 +93,25 @@ class Coordinator:
             result = {'phase':'uncertain','error':'BRIDGE_INTERRUPTED'}
         # Even an explicit rejection is not automatically retried or refunded;
         # this conservative accounting avoids duplicate buys after lost replies.
-        self.budget.transition(signal['id'],'uncertain',time.time())
+        # A deterministic pre-signing block keeps the same-day charge without
+        # leaving an ambiguous submission that deadlocks the next IST day.
+        journal = Path.home() / '.config/sinclair-call-desk/execution-journal'
+        preflight_blocked = (result.get('phase') == 'blocked' and result.get('signed') is False
+                             and result.get('submitted') is False and not result.get('signature')
+                             and not (journal / (job_id + '.lock')).exists()
+                             and not (journal / (job_id + '.json')).exists())
+        evidence = json.dumps({'phase': result.get('phase'), 'error': result.get('error'),
+                               **({'signed': False, 'submitted': False} if preflight_blocked else {})})
+        if preflight_blocked:
+            self.budget.transition(signal['id'], 'blocked', time.time(), None, evidence)
+        else:
+            self.budget.transition(signal['id'], 'uncertain', time.time())
         economics={**(result.get('order_economics') or {}),'message_sha256':result.get('message_sha256'),'source_draft':signal.get('draft',''),
                    'source_created_at':signal.get('created_at')}
         with self.budget.connect() as c:
             c.execute('UPDATE execution_jobs SET state=?,signature=?,economics=?,evidence=? WHERE job_id=?',
-                      ('submitted' if result.get('phase')=='submitted' else 'uncertain',result.get('signature'),
-                       json.dumps(economics),json.dumps({'phase':result.get('phase'),'error':result.get('error')}),job_id))
+                      ('submitted' if result.get('phase')=='submitted' else 'blocked' if preflight_blocked else 'uncertain',result.get('signature'),
+                       json.dumps(economics),evidence,job_id))
             notify.enqueue(c,'entry-job:'+job_id,'Entry job · '+result.get('phase','unknown'),
                            'Source: '+str(signal.get('source','unknown'))+'\nMint: '+signal['mint']+'\nNo fill is claimed until chain confirmation.\nStatus: '+str(result.get('phase')))
         return result

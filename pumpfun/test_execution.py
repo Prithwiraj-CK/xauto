@@ -81,6 +81,21 @@ class Guards(unittest.TestCase):
         self.budget.reserve(signal('new', after), after, before-1)
         self.assertEqual(self.budget.day_usage(after)['entries'], 2)
 
+    def test_preflight_blocked_buy_keeps_same_day_charge_without_blocking_next_day(self):
+        import json
+        before = datetime.fromisoformat('2026-11-29T18:29:59+00:00').timestamp()
+        after = before + 1
+        self.budget.reserve(signal('blocked-old', before), before, before-1)
+        self.budget.transition('blocked-old', 'submitting', before)
+        with self.assertRaisesRegex(Refused, 'PREFLIGHT_BLOCK_EVIDENCE_REQUIRED'):
+            self.budget.transition('blocked-old', 'blocked', before, None, json.dumps({'phase': 'blocked'}))
+        evidence = json.dumps({'phase': 'blocked', 'error': 'UNSUPPORTED_OR_MISMATCHED_ORDER',
+                               'signed': False, 'submitted': False})
+        self.budget.transition('blocked-old', 'blocked', before, None, evidence)
+        self.assertEqual(self.budget.day_usage(before)['entries'], 1)
+        self.budget.reserve(signal('fresh-new-day', after), after, before-1)
+        self.assertEqual(self.budget.day_usage(after)['entries'], 1)
+
     def test_old_day_reservation_cannot_submit_on_new_day(self):
         before = datetime.fromisoformat('2026-11-29T18:29:59+00:00').timestamp()
         self.budget.reserve(signal('old', before), before, before-1)

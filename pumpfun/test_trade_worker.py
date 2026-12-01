@@ -75,6 +75,24 @@ class Pipeline(unittest.TestCase):
             self.coordinator.entry(self.signal,self.now,self.auth)
         self.assertEqual(len(self.calls),1)
 
+    def test_preflight_blocked_entry_marks_blocked_and_does_not_deadlock_next_ist_day(self):
+        before=datetime.fromisoformat('2026-11-30T17:19:02+00:00').timestamp()
+        after=datetime.fromisoformat('2026-11-30T19:06:34+00:00').timestamp()
+        auth={'armed_at':'2026-11-30T15:31:16+00:00'}
+        s1={**self.signal,'id':'blocked-1','created_at':'2026-11-30T17:17:29+00:00',
+            'draft':self.signal['draft'].replace('fixture','blocked-1')}
+        self.reply={'phase':'blocked','error':'UNSUPPORTED_OR_MISMATCHED_ORDER','signed':False,'submitted':False}
+        self.coordinator.entry(s1,before,auth)
+        with self.coordinator.budget.connect() as c:
+            self.assertEqual(c.execute("SELECT state FROM execution_reservations WHERE signal_id='blocked-1'").fetchone()[0],'blocked')
+            self.assertEqual(c.execute("SELECT state FROM execution_jobs WHERE signal_id='blocked-1'").fetchone()[0],'blocked')
+        s2={**self.signal,'id':'next-day-1','created_at':'2026-11-30T19:04:42+00:00',
+            'draft':self.signal['draft'].replace('fixture','next-day-1')}
+        self.reply={'phase':'submitted','signature':'sig-next-day','message_sha256':'hash-next-day','order_economics':{'input_usd':2,'output_amount':'1000'}}
+        self.coordinator.entry(s2,after,auth)
+        self.assertEqual(self.coordinator.budget.day_usage(before)['entries'],1)
+        self.assertEqual(self.coordinator.budget.day_usage(after)['entries'],1)
+
     def test_reconciliation_recovers_after_confirmation_before_job_update(self):
         self.confirm_buy()
         with self.coordinator.budget.connect() as c:

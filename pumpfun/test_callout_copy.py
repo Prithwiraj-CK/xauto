@@ -19,6 +19,11 @@ class CalloutCopy(unittest.TestCase):
   self.assertEqual(text,'This coin — on watch.\n\nChart: https://pump.fun/coin/mint\nCA: mint')
   row['thesis']='Caller told everyone to buy this coin'
   self.assertNotIn('Caller',public_draft(source_draft(source,row)))
+  for leak in ["i read @[umbrajohn](edcd374a-05a4-490e-8ce2-bbcb19c8ba6e)'s post and said fuck it",
+               "these guys been raiding me hard so showing some love. S/o @[Banf](fa65d36f-ab1e-43b3-b9ad-440d1e26d3f6)",
+               "i ran pinkcoin to 6 million back during breast cancer awareness month"]:
+   row['thesis']=leak
+   self.assertNotIn('Angle to verify:',public_draft(source_draft(source,row)))
  def test_long_copy_is_bounded_and_image_not_claimed_as_verified(self):
   source={'name':'Caller','profile':'https://pump.fun/profile/caller'}
   row={'mint':'mint','calloutId':'id','thesis':'reason '*1000,'mediaUrl':'https://socialimages.pump.fun/chart'}
