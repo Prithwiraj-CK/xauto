@@ -112,13 +112,14 @@ def source_cycle():
    now=time.time()
    with conn() as c:
     for row in rows:
+     if c.execute('SELECT 1 FROM signals WHERE id=?',(row['calloutId'],)).fetchone():continue
      stamp=row.get('calloutTimestamp')
      if not stamp:continue
      try:created=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp()
      except ValueError:continue
      fresh=created>=start_ts and 0<=now-created<=CONFIG['max_new_call_age_seconds']
      cap=row.get('calledOutAtMcap')
-     draft=source_draft(source,row)
+     draft=source_draft(source,row,use_llm=fresh)
      c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,'ready' if fresh else 'baseline',draft))
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
      notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nPublic call preview (caller tracking stays private):\n{public_draft(signal['draft'])}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")

@@ -82,12 +82,13 @@ test('a possibly submitted call cannot be cleared through the pre-submission rev
   assert.equal(q.hasUnresolved(),true);
  }finally{cleanup();}
 });
-test('confirmed buy receipt is persisted with copy and cannot be claimed twice',()=>{
+test('claimed copy strips private provenance and solscan/CA boilerplate and cannot be claimed twice',()=>{
  const {q,cleanup}=fixture();try{
   const sig='3'.repeat(88);
   q.db.prepare('UPDATE live_positions SET entry_signature=?').run(sig);
   const claimed=q.claim();
-  assert.ok(claimed.draft.includes('Our buy transaction: https://solscan.io/tx/'+sig));
+  assert.ok(!claimed.draft.includes('solscan.io/tx/'));
+  assert.ok(!claimed.draft.includes('Source:'));
   assert.equal(q.db.prepare('SELECT draft FROM pump_publication_tasks').get().draft,claimed.draft);
   assert.equal(q.claim(),undefined);
  }finally{cleanup();}
@@ -101,10 +102,10 @@ test('real profile plain-text attribution and callouts URL verify the same post'
  assert.throws(()=>receiptUrl({...evidence,links:[{href,name:"Open somebodyelse's callout"}]},task),/UNVERIFIED_PUBLICATION_RECEIPT/);
 });
 test('private tracking is stripped before publication; anonymous receipt needs complete copy',()=>{
- const sourceDraft='$BATHTUB — on watch.\n\nCA: '+mint+'\n\n[Internal provenance — never publish]\nSource: https://pump.fun/profile/fixture\nCall: '+url;
- const publicDraft=anonymousCopy({...task,draft:sourceDraft})+'\n\nOur buy transaction: https://solscan.io/tx/'+'3'.repeat(88);
- assert.ok(!publicDraft.includes('fixture'));assert.ok(!publicDraft.includes('Source:'));
- const t={...task,draft:publicDraft};validTask(t);
+ const sourceDraft='$BATHTUB is trading as the clean pair for the duck runner.\n\nsitting around $17k mc if rotation keeps flowing in.\n\n[Internal provenance — never publish]\nSource: https://pump.fun/profile/fixture\nCall: '+url;
+ const publicDraft=anonymousCopy({...task,draft:sourceDraft});
+ assert.ok(!publicDraft.includes('fixture'));assert.ok(!publicDraft.includes('Source:'));assert.ok(!publicDraft.includes('CA:'));
+ const t={...task,draft:publicDraft};validTask(t,{allowPublicCopy:true});
  const own='22222222-2222-4222-8222-222222222222';
  const evidence={text:publicDraft,links:[{href:'https://pump.fun/callouts/'+mint+'/'+own,name:"Open Sinclair6969's callout"}]};
  assert.ok(receiptUrl(evidence,t).endsWith(own));

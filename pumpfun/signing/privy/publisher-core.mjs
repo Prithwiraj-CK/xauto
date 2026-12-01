@@ -4,17 +4,18 @@ export const ACCOUNT='Sinclair6969';
 export const PUMP_WALLET='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
 export const normalize=text=>text.replace(/\s+/g,' ').trim();
 const INTERNAL_MARKER='\n\n[Internal provenance — never publish]\n';
+const PRIVATE_LEAK=/Following |\btake \(quoted\)|Source:|highlight_callout=|pump\.fun\/(profile|callouts)\//i;
 export function anonymousCopy(task){
- const draft=task.draft.includes(INTERNAL_MARKER)?task.draft.split(INTERNAL_MARKER)[0]:
-  'On watch.\n\nChart: https://pump.fun/coin/'+task.mint+'\nCA: '+task.mint;
- if(/Following |\btake \(quoted\)|Source:|highlight_callout=|pump\.fun\/(profile|callouts)\//i.test(draft))throw Error('PRIVATE_PROVENANCE_IN_PUBLIC_COPY');
+ const draft=task.draft.includes(INTERNAL_MARKER)?task.draft.split(INTERNAL_MARKER)[0].trim():
+  'taking a shot here while early volume is picking up.';
+ if(PRIVATE_LEAK.test(draft))throw Error('PRIVATE_PROVENANCE_IN_PUBLIC_COPY');
  return draft;
 }
-export function validTask(task){
+export function validTask(task,{allowPublicCopy=false}={}){
  if(!task||!/^\w[\w-]{0,199}$/.test(task.signal_id)||!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(task.mint))throw Error('INVALID_PUBLICATION_TASK');
  if(typeof task.draft!=='string'||task.draft.length>2000||!normalize(task.draft))throw Error('SOURCE_ATTRIBUTION_REQUIRED');
  const audit=task.draft.includes('Source: https://pump.fun/profile/')&&task.draft.includes('https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id);
- const publicCopy=task.draft.includes('CA: '+task.mint)&&/Our buy transaction: https:\/\/solscan.io\/tx\/[1-9A-HJ-NP-Za-km-z]{64,88}(?:\s|$)/.test(task.draft);
+ const publicCopy=allowPublicCopy&&!task.draft.includes(INTERNAL_MARKER)&&!PRIVATE_LEAK.test(task.draft)&&normalize(task.draft).length>=12;
  if(!audit&&!publicCopy)throw Error('SOURCE_ATTRIBUTION_REQUIRED');
  return task;
 }
@@ -28,7 +29,7 @@ export function verifiedUrl(href,mint){
  return u.href;
 }
 export function receiptUrl(evidence,task){
- validTask(task);
+ validTask(task,{allowPublicCopy:true});
  const source=task.draft.split('\n').find(line=>line.startsWith('Source: '))?.slice(8);
  const urls=evidence.links.map(l=>{try{return new URL(l.href,'https://pump.fun').href;}catch{return '';}});
  const sourceCall='https://pump.fun/coin/'+task.mint+'?highlight_callout='+task.signal_id;
@@ -58,11 +59,7 @@ export class PublicationQueue{
    if(row){
     validTask(row); // Check the private audit envelope before removing it.
     row.draft=anonymousCopy(row);
-    // Append proof only from the reconciled position, never from source claims.
-    if(/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(row.entry_signature)){
-     row.draft+='\n\nOur buy transaction: https://solscan.io/tx/'+row.entry_signature;
-    }
-    validTask(row);
+    validTask(row,{allowPublicCopy:true});
     this.db.prepare('UPDATE pump_publication_tasks SET draft=? WHERE signal_id=?').run(row.draft,row.signal_id);
     this.db.prepare('INSERT INTO pump_publisher_attempts VALUES (?,?,?,?,NULL,NULL)').run(row.signal_id,'preparing',now,now);
     this.db.prepare("UPDATE pump_publication_tasks SET state='preparing' WHERE signal_id=?").run(row.signal_id);
