@@ -73,7 +73,7 @@ export class PublicationQueue{
  positionOpen(id){return this.db.prepare("SELECT 1 FROM live_positions WHERE signal_id=? AND state='open'").get(id)!==undefined;}
  hasUnresolved(){return this.db.prepare("SELECT 1 FROM pump_publisher_attempts WHERE state NOT IN ('published','reviewed_skipped') LIMIT 1").get()!==undefined;}
  reviewBlocked(id,reason){
-  if(reason!=='GENERIC_HOLDING_NOTICE_FIXED')throw Error('EXPLICIT_REVIEW_REASON_REQUIRED');
+  if(!['GENERIC_HOLDING_NOTICE_FIXED','COIN_PAGE_TOPBAR_IDENTITY_FIXED'].includes(reason))throw Error('EXPLICIT_REVIEW_REASON_REQUIRED');
   this.db.exec('BEGIN IMMEDIATE');
   try{
    const a=this.db.prepare('SELECT * FROM pump_publisher_attempts WHERE signal_id=?').get(id);

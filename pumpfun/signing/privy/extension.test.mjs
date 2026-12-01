@@ -76,3 +76,19 @@ test('new Pump layout requires wallet ownership controls or the signed-in Accoun
  assert.equal(read({menuHref:'/profile/somebodyelse'}).account,null);
  assert.equal(read({menuHref:'/profile/Sinclair6969',menuName:'@somebodyelse'}).account,null);
 });
+test('coin page recognizes signed-in topbar avatar after hydration and rejects other users',async()=>{
+ const code=readFileSync(new URL('content.js',dir),'utf8').replace('setInterval(tick,5000);tick();','globalThis.check=checkedIdentity;');
+ let hydrated=false;setTimeout(()=>{hydrated=true;},10);
+ const visible={getClientRects:()=>[{}]};
+ const document={images:[],querySelector:()=>null,querySelectorAll:q=>{
+  if(q==='header button img,nav button img')return hydrated?[{...visible,alt:'Sinclair6969'}]:[];
+  return [];
+ }};
+ const sandbox={chrome:{},document,location:{pathname:'/coin/FfpFYBVWHHHmAvh67A1xrQxZNGvURSvMzUjyFNPfLoat'},setTimeout};
+ vm.createContext(sandbox);vm.runInContext(code,sandbox);
+ assert.equal((await sandbox.check(true)).account,'Sinclair6969');
+ const wrongDoc={images:[],querySelector:()=>null,querySelectorAll:q=>q==='header button img,nav button img'?[{...visible,alt:'somebodyelse'}]:[]};
+ const sandbox2={chrome:{},document:wrongDoc,location:{pathname:'/coin/FfpFYBVWHHHmAvh67A1xrQxZNGvURSvMzUjyFNPfLoat'},setTimeout};
+ vm.createContext(sandbox2);vm.runInContext(code,sandbox2);
+ assert.equal((await sandbox2.check(false)).account,null);
+});

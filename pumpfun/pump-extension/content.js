@@ -7,22 +7,30 @@ if(!globalThis.sinclairPumpConnector){
  const visible=e=>!!(e?.getClientRects().length);
  const buttons=(root,label)=>[...root.querySelectorAll('button,[role="menuitem"]')].filter(e=>visible(e)&&(typeof label==='string'?normalized(e.textContent)===label:label.test(normalized(e.textContent))));
  const wait=async fn=>{for(let n=0;n<80;n++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,250));}throw Error('PUMP_UI_TIMEOUT');};
+ const topbarAvatar=()=>[...document.querySelectorAll('header button img,nav button img')].some(i=>visible(i)&&i.alt===ACCOUNT)&&!buttons(document,/^(Sign|Log) in$/i).length;
  const identity=()=>{
   const header=[...document.querySelectorAll('a[href]')].find(a=>visible(a)&&(['View profile','Account'].includes(a.getAttribute('aria-label'))||a.getAttribute('title')==='View profile'));
   const ownWallet=location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture");
   const ownerControls=ownWallet&&buttons(document,'Edit profile').length===1;
-  const menus=[document.querySelector('[role="dialog"][aria-label="Account"]'),...document.querySelectorAll('[role="dialog"],[role="menu"]')].filter(Boolean);
+  const menus=[document.querySelector('[role="dialog"][aria-label="Account"]'),...document.querySelectorAll('[role="dialog"],[role="menu"],[data-radix-popper-content-wrapper]')].filter(Boolean);
   const menuProfile=menus.flatMap(m=>[...(m.querySelectorAll?.('a[href]')||[])]).find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&normalized(a.textContent).includes('@'+ACCOUNT));
-  return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT||ownerControls||menuProfile?ACCOUNT:null,
+  return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT||ownerControls||menuProfile||topbarAvatar()?ACCOUNT:null,
    wallet:ownWallet?WALLET:null};
  };
- async function checkedIdentity(){
-  let current=identity();if(current.account)return current;
-  const account=document.querySelector('[role="button"][aria-label="Account"],button[aria-label="Account"]');
-  if(!visible(account))return current;
-  account.click();
-  try{return await wait(()=>{current=identity();return current.account?current:null;});}
-  finally{if(document.querySelector('[role="dialog"][aria-label="Account"]')||account.getAttribute?.('aria-expanded')==='true')account.click();}
+ async function checkedIdentity(waitHydration=false){
+  const rounds=waitHydration?32:1;
+  for(let r=0;r<rounds;r++){
+   let current=identity();if(current.account)return current;
+   const account=document.querySelector('[role="button"][aria-label="Account"],button[aria-label="Account"]')
+    ||[...document.querySelectorAll('button')].find(b=>visible(b)&&[...(b.querySelectorAll?.('img')||[])].some(i=>i.alt===ACCOUNT));
+   if(visible(account)){
+    account.click();
+    try{return await wait(()=>{current=identity();return current.account?current:null;});}
+    finally{if(document.querySelector('[role="dialog"][aria-label="Account"]')||account.getAttribute?.('aria-expanded')==='true')account.click();}
+   }
+   if(r+1<rounds)await new Promise(res=>setTimeout(res,250));
+  }
+  return identity();
  }
  let busy=false;
  async function work(task){
@@ -44,7 +52,7 @@ if(!globalThis.sinclairPumpConnector){
   }
   if(location.pathname!==coin){location.assign('https://pump.fun'+coin);return;}
   await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
-  if((await checkedIdentity()).account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
+  if((await checkedIdentity(true)).account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
   const create=await wait(()=>buttons(document,'Create')[0]);create.click();
   const call=await wait(()=>buttons(document,'Callout')[0]);call.click();
   const dialog=await wait(()=>[...document.querySelectorAll('[role="dialog"]')].find(d=>visible(d)&&d.textContent.includes('Add your callout')));
