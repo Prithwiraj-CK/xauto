@@ -1,10 +1,16 @@
 """Recover lost receipts from exact, public own-profile records. Never repost."""
 import json
+import re
 import sqlite3
 import time
+from callout_copy import public_draft
 from publication_ledger import record_verified
 
 PROFILE = 'https://pump.fun/profile/Sinclair6969'
+
+
+def _norm(text):
+    return ' '.join(str(text or '').split())
 
 
 def recover(root, rows, now=None):
@@ -16,13 +22,15 @@ def recover(root, rows, now=None):
                      (signal_id TEXT PRIMARY KEY, observed_at REAL, evidence TEXT)''')
         tasks = c.execute("SELECT * FROM pump_publication_tasks WHERE state='uncertain'").fetchall()
         for task in tasks:
+            expected = _norm(public_draft(task['draft']))
+            if not expected:
+                continue
             matches = {r['calloutId']: r for r in rows
-                       if r.get('mint') == task['mint'] and r.get('thesis') == task['draft']
+                       if r.get('mint') == task['mint'] and _norm(r.get('thesis')) == expected
                        and r.get('calloutId') != task['signal_id']}
             if len(matches) != 1:
                 continue
             own_id, row = next(iter(matches.items()))
-            import re
             if not re.fullmatch(r'[0-9a-fA-F-]{36}', own_id):
                 continue
             url = 'https://pump.fun/coin/' + task['mint'] + '?highlight_callout=' + own_id

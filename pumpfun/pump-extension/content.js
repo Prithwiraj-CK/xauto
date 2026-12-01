@@ -62,6 +62,24 @@ if(!globalThis.sinclairPumpConnector){
   if(!field)throw Error('CALL_FIELD_NOT_FOUND');
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,task.draft);
   field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
+  if(task.proof_image_url&&/^https:\/\/pbs\.twimg\.com\/media\//.test(task.proof_image_url)){
+   try{
+    const fileInput=dialog.querySelector('input[type="file"]');
+    if(fileInput){
+     const img=await message({type:'fetch_image',url:task.proof_image_url});
+     if(img?.ok&&img.base64){
+      const raw=atob(img.base64),bytes=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+      const ext=(img.type||'').includes('png')?'png':'jpg';
+      const dt=new DataTransfer();
+      dt.items.add(new File([bytes],'proof.'+ext,{type:img.type||'image/jpeg'}));
+      fileInput.files=dt.files;
+      fileInput.dispatchEvent(new Event('change',{bubbles:true}));
+      await new Promise(r=>setTimeout(r,400));
+     }
+    }
+   }catch{}
+  }
   const submit=await wait(()=>buttons(dialog,/^Call \$/).find(b=>!b.disabled));
   await message({type:'submitting',signal_id:task.signal_id});
   await message({type:'phase',signal_id:task.signal_id,phase:'submitting'});

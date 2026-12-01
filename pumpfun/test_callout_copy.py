@@ -1,74 +1,192 @@
+import io
 import json
+import tempfile
 import unittest
-from callout_copy import source_draft, public_draft
+from pathlib import Path
+from unittest.mock import patch
+
+import callout_copy as cc
+import catalyst_enrichment as ce
+import execution
+import server as s
+
+
+def _flight_coin_html(mint, coin, callouts=None):
+    positions = [{'coinMint': mint, 'chainId': 1399811149, 'coin': coin, 'callout': c} for c in (callouts or [])]
+    wire = 'a:' + json.dumps({'mint': mint, 'coin': coin, 'positions': positions}, ensure_ascii=False) + '\n'
+    return '<script>self.__next_f.push(' + json.dumps([1, wire]) + ')</script>'
 
 
 class CalloutCopy(unittest.TestCase):
-    def test_llm_callout_is_used_when_valid_and_has_no_urls_or_caller(self):
-        source = {'name': 'slingoor', 'profile': 'https://pump.fun/profile/caller'}
-        row = {
-            'mint': '6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump',
-            'calloutId': 'id',
-            'coin': {'name': 'Bathtub', 'symbol': 'BATHTUB'},
-            'thesis': 'paired to that goddamn duck',
-            'calledOutAtMcap': 17039,
-        }
-        fake_llm = lambda _prompt: json.dumps({
-            'action': 'publish',
-            'callout': 'clean pair play for the duck meta while attention is still rotating. sitting around $17k mc right after launch.',
-            'attach_proof_image': False,
+    def test_negative_call_screen_blocks_jimbo_vamp_and_other_warnings_without_false_positives(self):
+        # Real 1c6142ea ($JIMBO) case
+        self.assertTrue(cc.is_negative_call('This is a vamp don’t buy'))
+        self.assertTrue(cc.is_negative_call("don't buy this, it's a rug"))
+        self.assertTrue(cc.is_negative_call('dont buy wrong one'))
+        self.assertTrue(cc.is_negative_call('honeypot stay away'))
+        self.assertTrue(cc.is_negative_call('this is a scam'))
+        # Real non-negative signals mentioning vamp in context must NOT be blocked
+        self.assertFalse(cc.is_negative_call('Vamp just bonded, this is the og Trump In Box'))
+        self.assertFalse(cc.is_negative_call('Vampsem - play on words for ansem. Paired with $Vamp. 5% to Ansem'))
+        self.assertFalse(cc.is_negative_call('Calling the bottom on pirate ship token. For some reason a float coin just vamped it'))
+
+    def test_server_and_execution_refuse_jimbo_vamp_before_buy(self):
+        old_db, old_config = s.DB, s.CONFIG
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                s.DB = Path(folder) / 'ledger.sqlite3'
+                s.CONFIG = {**s.CONFIG, 'watchlist': [{'name': 'slingoor', 'profile': 'https://pump.fun/profile/caller'}]}
+                s.init()
+                now_iso = s.utc()
+                row = {
+                    'coinMint': 'HEXewWGsbqMgsLK8NBvNmk89PGi6xsLixLJXibsapump',
+                    'chainId': 1399811149,
+                    'coin': {'name': 'Jimbo', 'symbol': 'JIMBO'},
+                    'callout': {
+                        'calloutId': '1c6142ea-5b21-4de0-a945-025ba3dea6a8',
+                        'calloutTimestamp': now_iso,
+                        'thesis': 'This is a vamp don’t buy',
+                        'calledOutAtMcap': 4435.0,
+                    },
+                }
+                wire = 'b:' + json.dumps({'positions': [row]}) + '\n'
+                html = '<script>self.__next_f.push(' + json.dumps([1, wire]) + ')</script>'
+                with patch.object(s, 'fetch_profile', return_value=html), patch.object(s.time, 'sleep'):
+                    s.source_cycle()
+                with s.conn() as c:
+                    sig = dict(c.execute('SELECT * FROM signals WHERE id=?', ('1c6142ea-5b21-4de0-a945-025ba3dea6a8',)).fetchone())
+                self.assertEqual(sig['status'], 'skipped_negative')
+                with self.assertRaisesRegex(execution.Refused, 'NEGATIVE_SOURCE_CALL'):
+                    execution.eligible({**sig, 'status': 'ready'}, s.time.time(), 0)
+        finally:
+            s.DB, s.CONFIG = old_db, old_config
+
+    def test_enrichment_fetches_pump_dex_and_x_catalyst_for_fortfinite_style_coin(self):
+        mint = '6mXFCoZ515w37YfmwXGJMPfQfiK5tr9WkihW3oN9pump'
+        coin_html = _flight_coin_html(
+            mint,
+            {
+                'name': 'FortFinite',
+                'symbol': 'FORTFINITE',
+                'description': 'viral gaming meme community',
+                'twitter': 'https://x.com/exampledev/status/2123976985533681872',
+                'website': 'https://fortfinite.example',
+                'usd_market_cap': 43637,
+            },
+            callouts=[{'thesis': 'community raiding non stop on x'}],
+        )
+        dex_json = json.dumps([{
+            'baseToken': {'address': mint, 'name': 'FortFinite', 'symbol': 'FORTFINITE'},
+            'marketCap': 44000,
+            'liquidity': {'usd': 19500},
+            'volume': {'h24': 280000},
+            'info': {
+                'websites': [{'url': 'https://fortfinite.example'}],
+                'socials': [{'type': 'twitter', 'url': 'https://x.com/exampledev/status/2123976985533681872'}],
+            },
+        }])
+        x_json = json.dumps({
+            'text': 'poll hit 40k votes in two hours for the new map',
+            'favorite_count': 4200,
+            'conversation_count': 310,
+            'user': {'name': 'Example Gaming', 'screen_name': 'exampledev'},
+            'mediaDetails': [{'media_url_https': 'https://pbs.twimg.com/media/G9proof123.jpg'}],
         })
-        audit = source_draft(source, row, use_llm=True, runner=fake_llm)
-        text = public_draft(audit)
-        self.assertIn('clean pair play for the duck meta', text)
-        self.assertIn('$17k mc', text)
-        for forbidden in ['slingoor', 'Following', 'Source:', 'highlight_callout=', 'Chart:', 'CA:', 'solscan.io', 'on watch', 'Angle to verify', row['mint']]:
-            self.assertNotIn(forbidden, text)
-        self.assertIn('Source: https://pump.fun/profile/caller', audit)
-        self.assertIn(f"Call: https://pump.fun/coin/{row['mint']}?highlight_callout=id", audit)
 
-    def test_llm_output_with_forbidden_tokens_falls_back_cleanly(self):
-        source = {'name': 'Caller', 'profile': 'https://pump.fun/profile/caller'}
-        row = {
-            'mint': '6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump',
-            'calloutId': 'id',
-            'coin': {'symbol': 'ORANGE'},
-            'thesis': 'i ran pinkcoin to 6 million back during breast cancer awareness month',
-            'calledOutAtMcap': 18500,
-        }
-        bad_outputs = [
-            json.dumps({'action': 'publish', 'callout': 'Following Caller on $ORANGE https://pump.fun/coin/abc', 'attach_proof_image': False}),
-            json.dumps({'action': 'publish', 'callout': '$ORANGE on watch! Buckle up 🚀 #solana', 'attach_proof_image': False}),
-            json.dumps({'action': 'publish', 'callout': 'buy $ORANGE CA: 6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump', 'attach_proof_image': False}),
-            'not valid json at all',
+        def opener(req, timeout=4):
+            u = req.full_url
+            if 'pump.fun/coin/' in u:
+                return io.BytesIO(coin_html.encode())
+            if 'api.dexscreener.com' in u:
+                return io.BytesIO(dex_json.encode())
+            if 'cdn.syndication.twimg.com' in u:
+                return io.BytesIO(x_json.encode())
+            raise AssertionError('unexpected url: ' + u)
+
+        enriched = ce.enrich_signal(mint, row={'thesis': 'huge poll traction'}, opener=opener)
+        self.assertEqual(enriched['symbol'], 'FORTFINITE')
+        self.assertEqual(enriched['liquidity_usd'], 19500)
+        self.assertEqual(enriched['x_post']['author_handle'], 'exampledev')
+        self.assertEqual(enriched['proof_image_url'], 'https://pbs.twimg.com/media/G9proof123.jpg')
+
+        res = cc.generate_callout_result(
+            {'name': 'schoen', 'profile': 'https://pump.fun/profile/caller'},
+            {'mint': mint, 'calloutId': 'id1', 'thesis': 'huge poll traction', 'calledOutAtMcap': 43637},
+            enriched=enriched,
+            use_llm=True,
+            runner=lambda _p: json.dumps({
+                'action': 'publish',
+                'callout': 'Example Gaming poll just crossed 40k votes in two hours and $FORTFINITE is the clean ticker catching the wave.\n\nsitting around $44k mc with real liquidity and active X flow.',
+                'attach_proof_image': True,
+            }),
+        )
+        self.assertEqual(res['action'], 'publish')
+        self.assertTrue(res['attach_proof_image'])
+        self.assertEqual(res['proof_image_url'], 'https://pbs.twimg.com/media/G9proof123.jpg')
+        for forbidden in ['schoen', 'Chart:', 'CA:', 'solscan.io', 'on watch', 'socialimages.pump.fun']:
+            self.assertNotIn(forbidden, res['callout'])
+
+    def test_real_pons_and_ceo_cases_strip_caller_info_and_raw_media_urls(self):
+        cases = [
+            (
+                'PoorGoat',
+                {
+                    'mint': 'FfpFYBVWHHHmAvh67A1xrQxZNGvURSvMzUjyFNPfLoat',
+                    'calloutId': 'aa7bc565-fd94-4b1f-92c9-213185beb3b6',
+                    'coin': {'name': 'Chief Executive Cat', 'symbol': 'CEO'},
+                    'thesis': 'Viral cat on x. Also x acct got crazy engagement yesterday. https://socialimages.pump.fun/community-media/084dd8ed/img.png',
+                    'calledOutAtMcap': 163346,
+                },
+                '$CEO',
+                '$163k mc',
+            ),
+            (
+                'cupsey',
+                {
+                    'mint': '62LP1eFb7ot5DQCz8VgNsdGsqA2VELvepq5gtby2pump',
+                    'calloutId': '9ab1dcb3-2b25-4a83-a6dd-7eea0a5ed468',
+                    'coin': {'name': 'Pons', 'symbol': 'PONS'},
+                    'thesis': 'i ran this meta before, @[Banf](fa65d36f-ab1e-43b3-b9ad-440d1e26d3f6) meme ticker moving fast',
+                    'calledOutAtMcap': 24500,
+                },
+                '$PONS',
+                '$24k mc',
+            ),
         ]
-        for bad in bad_outputs:
-            text = public_draft(source_draft(source, row, use_llm=True, runner=lambda _p, b=bad: b))
-            self.assertIn('$ORANGE', text)
-            self.assertIn('$18k mc', text)
-            for forbidden in ['Caller', 'Following', 'https://', 'CA:', 'Chart:', 'on watch', 'Buckle up', '🚀', '#solana', 'pinkcoin']:
+        for caller, row, ticker, mcap in cases:
+            audit = cc.source_draft({'name': caller, 'profile': 'https://pump.fun/profile/caller'}, row, use_llm=False)
+            text = cc.public_draft(audit)
+            self.assertIn(ticker, text)
+            self.assertIn(mcap, text)
+            for forbidden in [caller, 'Following', 'Chart:', 'CA:', 'solscan.io', 'socialimages.pump.fun', 'Banf', 'i ran', 'on watch', 'Angle to verify']:
                 self.assertNotIn(forbidden, text)
+            self.assertIn('Source: https://pump.fun/profile/caller', audit)
+            self.assertIn(f"Call: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}", audit)
 
-    def test_fallback_has_no_chart_ca_or_private_leaks(self):
-        source = {'name': 'Caller', 'profile': 'https://pump.fun/profile/caller'}
-        row = {'mint': 'mint123', 'calloutId': 'id', 'coin': {'symbol': 'BATHTUB'}, 'thesis': 'paired to that goddamn duck', 'calledOutAtMcap': 17039}
-        audit = source_draft(source, row, use_llm=False)
-        text = public_draft(audit)
-        self.assertIn('$BATHTUB is trading as the clean pair for the duck runner.', text)
-        self.assertNotIn('Chart:', text)
-        self.assertNotIn('CA:', text)
-        self.assertNotIn('on watch', text.lower())
-        for leak in [
-            "i read @[umbrajohn](edcd374a-05a4-490e-8ce2-bbcb19c8ba6e)'s post and said fuck it",
-            "these guys been raiding me hard so showing some love. S/o @[Banf](fa65d36f-ab1e-43b3-b9ad-440d1e26d3f6)",
-            "i ran pinkcoin to 6 million back during breast cancer awareness month",
-        ]:
-            row['thesis'] = leak
-            t = public_draft(source_draft(source, row, use_llm=False))
-            self.assertNotIn('umbrajohn', t)
-            self.assertNotIn('Banf', t)
-            self.assertNotIn('pinkcoin', t)
-            self.assertLess(len(t), 600)
+    def test_openai_and_gemini_http_runners_and_timeout_fallback(self):
+        openai_resp = json.dumps({'choices': [{'message': {'content': json.dumps({
+            'action': 'publish',
+            'callout': '$CEO is catching real X cat-meme flow right around $163k mc.',
+            'attach_proof_image': False,
+        })}}]})
+        out = cc._call_openai('inputs', 'test-key', opener=lambda req, timeout=8: io.BytesIO(openai_resp.encode()))
+        self.assertIn('$CEO', out)
+
+        gemini_resp = json.dumps({'candidates': [{'content': {'parts': [{'text': json.dumps({
+            'action': 'publish',
+            'callout': '$PONS catching early trench rotation around $24k mc.',
+            'attach_proof_image': False,
+        })}]}}]})
+        out2 = cc._call_gemini('inputs', 'test-key', opener=lambda req, timeout=8: io.BytesIO(gemini_resp.encode()))
+        self.assertIn('$PONS', out2)
+
+        # Timeout gracefully falls back to clean deterministic copy
+        row = {'mint': 'mint123', 'calloutId': 'id', 'coin': {'symbol': 'PONS'}, 'thesis': 'meme', 'calledOutAtMcap': 24000}
+        def raise_timeout(_p):
+            return None
+        text = cc.public_draft(cc.source_draft({'name': 'cupsey', 'profile': 'https://pump.fun/profile/c'}, row, use_llm=True, runner=raise_timeout))
+        self.assertIn('$PONS', text)
+        self.assertIn('$24k mc', text)
 
 
 if __name__ == '__main__':

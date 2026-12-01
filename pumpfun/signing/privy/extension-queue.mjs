@@ -1,13 +1,20 @@
 // Local extension broker: social queue operations only, never signing/trading.
-import {readFileSync} from 'node:fs';import {resolve,join} from 'node:path';
+import {readFileSync} from 'node:fs';import {resolve,join} from 'node:path';import {spawnSync} from 'node:child_process';
 import {PublicationQueue,receiptUrl} from './publisher-core.mjs';
+function claimRewriter(root){
+ return row=>{
+  const out=spawnSync('/usr/bin/python3',[join(root,'callout_copy.py'),'--claim-rewrite','--root',root,'--signal-id',row.signal_id,'--mint',row.mint],{encoding:'utf8',timeout:22000});
+  if(out.status!==0||!out.stdout)return null;
+  return JSON.parse(out.stdout.trim());
+ };
+}
 let q;
 try{
  const raw=readFileSync(0,'utf8');if(raw.length>20000)throw Error('PAYLOAD_TOO_LARGE');
  const r=JSON.parse(raw),root=resolve(process.argv[2]);q=new PublicationQueue(join(root,'data/execution.sqlite3'));
  let result={};
  if(r.action==='status')result={needs_review:q.hasUnresolved()};
- else if(r.action==='claim'){const unresolved=q.hasUnresolved();result={task:unresolved?null:q.claim()||null,needs_review:unresolved};}
+ else if(r.action==='claim'){const unresolved=q.hasUnresolved();result={task:unresolved?null:q.claim(Date.now()/1000,claimRewriter(root))||null,needs_review:unresolved};}
  else{
   const task=q.db.prepare('SELECT * FROM pump_publication_tasks WHERE signal_id=?').get(r.signal_id);
   if(!task)throw Error('UNKNOWN_PUBLICATION_TASK');

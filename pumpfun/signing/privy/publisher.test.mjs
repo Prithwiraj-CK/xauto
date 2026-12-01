@@ -86,11 +86,25 @@ test('claimed copy strips private provenance and solscan/CA boilerplate and cann
  const {q,cleanup}=fixture();try{
   const sig='3'.repeat(88);
   q.db.prepare('UPDATE live_positions SET entry_signature=?').run(sig);
-  const claimed=q.claim();
+  const claimed=q.claim(1,()=>({
+   callout:'Example Gaming poll hit 40k votes and $FORTFINITE is catching the wave.\n\nsitting around $44k mc.',
+   proof_image_url:'https://pbs.twimg.com/media/G9proof123.jpg',
+  }));
   assert.ok(!claimed.draft.includes('solscan.io/tx/'));
   assert.ok(!claimed.draft.includes('Source:'));
+  assert.ok(claimed.draft.includes('$FORTFINITE'));
+  assert.equal(claimed.proof_image_url,'https://pbs.twimg.com/media/G9proof123.jpg');
   assert.equal(q.db.prepare('SELECT draft FROM pump_publication_tasks').get().draft,claimed.draft);
   assert.equal(q.claim(),undefined);
+ }finally{cleanup();}
+});
+test('claim rewriter rejects disallowed image origins such as caller community-media',()=>{
+ const {q,cleanup}=fixture();try{
+  const claimed=q.claim(1,()=>({
+   callout:'clean ticker play sitting around $24k mc while volume builds.',
+   proof_image_url:'https://socialimages.pump.fun/community-media/caller-uuid/img.png',
+  }));
+  assert.equal(claimed.proof_image_url,undefined);
  }finally{cleanup();}
 });
 test('real profile plain-text attribution and callouts URL verify the same post',()=>{

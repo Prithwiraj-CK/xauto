@@ -33,6 +33,20 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    if(!p||p.signal_id!==message.signal_id)throw Error('TASK_MISMATCH');
    await chrome.storage.local.set({pendingTask:{...p,phase:message.phase}});return {ok:true};
   }
+  if(message.type==='fetch_image'){
+   const u=String(message.url||'');
+   if(!/^https:\/\/pbs\.twimg\.com\/media\//.test(u))throw Error('DISALLOWED_IMAGE_ORIGIN');
+   const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),4000);
+   try{
+    const r=await fetch(u,{signal:ac.signal,credentials:'omit'});
+    if(!r.ok)throw Error('IMAGE_FETCH_FAILED');
+    const buf=await r.arrayBuffer();
+    if(!buf.byteLength||buf.byteLength>5*1024*1024)throw Error('IMAGE_SIZE_INVALID');
+    const bytes=new Uint8Array(buf);let bin='';
+    for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+    return {ok:true,base64:btoa(bin),type:r.headers.get('content-type')||'image/jpeg'};
+   }finally{clearTimeout(timer);}
+  }
   throw Error('UNKNOWN_CONNECTOR_MESSAGE');
  })().then(reply).catch(e=>reply({ok:false,error:/^[A-Z_]+$/.test(e.message)?e.message:'CONNECTOR_UNAVAILABLE'}));
  return true;

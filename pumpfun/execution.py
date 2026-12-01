@@ -9,6 +9,7 @@ import sqlite3
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
+from callout_copy import is_negative_call
 
 IST = ZoneInfo('Asia/Kolkata')
 CHARGED = ('reserved', 'submitting', 'blocked', 'uncertain', 'confirmed', 'closed')
@@ -34,6 +35,8 @@ def signal_age(signal, now):
 def eligible(signal, now, armed_at):
     if signal.get('status') != 'ready':
         raise Refused('SOURCE_NOT_READY')
+    if is_negative_call(signal.get('thesis', '')):
+        raise Refused('NEGATIVE_SOURCE_CALL')
     age = signal_age(signal, now)
     if age < 0 or age > 300:
         raise Refused('STALE_OR_FUTURE_CALL')

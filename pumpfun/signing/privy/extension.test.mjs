@@ -3,7 +3,7 @@ const dir=new URL('../../pump-extension/',import.meta.url);
 test('connector has no Google, cookies, debugger or all-sites permission',()=>{
  const m=JSON.parse(readFileSync(new URL('manifest.json',dir)));
  assert.deepEqual(m.permissions,['storage']);
- assert.deepEqual(m.host_permissions,['https://pump.fun/*','http://127.0.0.1/*']);
+ assert.deepEqual(m.host_permissions,['https://pump.fun/*','https://pbs.twimg.com/*','http://127.0.0.1/*']);
  assert.deepEqual(m.content_scripts[0].matches,['https://pump.fun/*']);
  assert.equal(m.externally_connectable,undefined);
 });

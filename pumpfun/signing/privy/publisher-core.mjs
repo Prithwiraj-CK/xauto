@@ -47,7 +47,7 @@ export class PublicationQueue{
   this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=10000');
   this.db.exec(`CREATE TABLE IF NOT EXISTS pump_publisher_attempts(signal_id TEXT PRIMARY KEY,state TEXT NOT NULL,started_at REAL NOT NULL,updated_at REAL NOT NULL,url TEXT,error TEXT)`);
  }
- claim(now=Date.now()/1000){
+ claim(now=Date.now()/1000,rewriter=null){
   this.db.exec('BEGIN IMMEDIATE');
   try{
    // A pending post is eligible only while its confirmed position is still open.
@@ -59,6 +59,19 @@ export class PublicationQueue{
    if(row){
     validTask(row); // Check the private audit envelope before removing it.
     row.draft=anonymousCopy(row);
+    if(typeof rewriter==='function'){
+     try{
+      const enriched=rewriter(row);
+      if(enriched&&typeof enriched.callout==='string'&&enriched.callout.trim()){
+       const candidate=enriched.callout.trim();
+       validTask({...row,draft:candidate},{allowPublicCopy:true});
+       row.draft=candidate;
+      }
+      if(enriched&&typeof enriched.proof_image_url==='string'&&/^https:\/\/pbs\.twimg\.com\/media\//.test(enriched.proof_image_url)){
+       row.proof_image_url=enriched.proof_image_url;
+      }
+     }catch{}
+    }
     validTask(row,{allowPublicCopy:true});
     this.db.prepare('UPDATE pump_publication_tasks SET draft=? WHERE signal_id=?').run(row.draft,row.signal_id);
     this.db.prepare('INSERT INTO pump_publisher_attempts VALUES (?,?,?,?,NULL,NULL)').run(row.signal_id,'preparing',now,now);

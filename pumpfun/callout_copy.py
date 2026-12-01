@@ -1,14 +1,24 @@
-"""Anonymous public Pump.fun callout copy with private provenance envelope."""
+"""Anonymous public Pump.fun callout copy, negative-call screen, and LLM trench writer."""
+import argparse
 import json
 import os
 import re
+import sqlite3
 import subprocess
+import sys
 import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
+
+from catalyst_enrichment import enrich_signal
 
 INTERNAL_MARKER = '\n\n[Internal provenance — never publish]\n'
 CODEX_BIN = '/opt/homebrew/bin/codex'
-LLM_TIMEOUT_SECONDS = 25
+LLM_ENV_PATH = Path.home() / '.config/sinclair-call-desk/llm.env'
+LLM_HTTP_TIMEOUT_SECONDS = 8
+LLM_CLI_TIMEOUT_SECONDS = 18
 
 CALLOUT_SYSTEM_PROMPT = """You write public Pump.fun callouts for a Solana trench trader account.
 
@@ -32,9 +42,22 @@ Hard truth & safety rules:
 - NEVER invent tweet impressions, partnerships, dev identities, exchange listings, or comparable runner numbers that are not explicitly in the inputs.
 - If inputs have NO external tweet/news/thesis (e.g., pure meme ticker + joke note only), write a sharp 1-liner around the actual coin name/meme + low-cap entry setup instead of pretending there is news."""
 
+NEGATIVE_CALL_PATTERNS = [
+    r"\b(?:don't|dont|do\s+not)\s+(?:buy|ape|touch)\b",
+    r"\bavoid\s+buying\b",
+    r"\bstay\s+away\b",
+    r"\b(?:wrong|fake)\s+(?:ca|coin|one|ticker|mint)\b",
+    r"\b(?:this|it)(?:'s|\s+is)\s+(?:a\s+)?(?:vamp|scam|rug|honeypot|larp|fake)\b",
+    r"(?<!not\s)(?<!not\s a\s)\b(?:honeypot|rug\s*pull)\b",
+    r"(?<!not\s)(?<!not\sa\s)\b(?:is\s+a\s+(?:scam|rug)|total\s+scam|complete\s+scam|blatant\s+rug)\b",
+    r"^\s*vamp\s*[!.?]*\s*$",
+    r"\bvamp\b.*\b(?:don't|dont|do\s+not|avoid|skip|not\s+og)\b",
+]
+
 FORBIDDEN_PATTERNS = [
     r'https?://',
     r'pump\.fun/',
+    r'socialimages\.pump\.fun',
     r'solscan\.io',
     r'highlight_callout=',
     r'\bfollowing\b',
@@ -53,7 +76,19 @@ FORBIDDEN_PATTERNS = [
 
 
 def public_draft(draft):
-    return draft.split(INTERNAL_MARKER, 1)[0]
+    return str(draft or '').split(INTERNAL_MARKER, 1)[0]
+
+
+def is_negative_call(thesis):
+    """Return True when a caller thesis explicitly warns against buying this coin."""
+    text = re.sub(r'\s+', ' ', str(thesis or '')).replace('’', "'").replace('‘', "'").strip()
+    if not text:
+        return False
+    low = text.lower()
+    for pat in NEGATIVE_CALL_PATTERNS:
+        if re.search(pat, low, re.I):
+            return True
+    return False
 
 
 def _format_mcap(value):
@@ -74,31 +109,32 @@ def _strip_private_note(source_name, text):
     cleaned = re.sub(r'\s+', ' ', str(text or '')).strip()
     cleaned = re.sub(r'@\[[^\]]*\]\([^)]*\)', '', cleaned)
     cleaned = re.sub(r'https?://pump\.fun/(?:profile|callouts)/[^\s]+', '', cleaned, flags=re.I)
+    cleaned = re.sub(r'https?://socialimages\.pump\.fun/[^\s]+', '', cleaned, flags=re.I)
     if source_name:
         cleaned = re.sub(re.escape(source_name), '', cleaned, flags=re.I)
     return re.sub(r'\s+', ' ', cleaned).strip()[:600]
 
 
-def _build_inputs(source, row):
+def _build_inputs(source, row, enriched=None):
+    enriched = enriched or {}
     coin = row.get('coin') or {}
-    symbol = re.sub(r'[^A-Za-z0-9_]', '', str(coin.get('symbol') or ''))[:24]
-    name = re.sub(r'\s+', ' ', str(coin.get('name') or '')).strip()[:80]
-    mcap = row.get('calledOutAtMcap') or coin.get('usd_market_cap')
-    desc = re.sub(r'\s+', ' ', str(coin.get('description') or '')).strip()[:300]
-    links = {}
-    for key in ('twitter', 'website', 'telegram'):
-        val = str(coin.get(key) or '').strip()
-        if val and 'pump.fun/profile' not in val.lower():
-            links[key] = val[:200]
+    symbol = re.sub(r'[^A-Za-z0-9_]', '', str(enriched.get('symbol') or coin.get('symbol') or ''))[:24]
+    name = re.sub(r'\s+', ' ', str(enriched.get('coin_name') or coin.get('name') or '')).strip()[:80]
+    mcap = enriched.get('market_cap_usd') or row.get('calledOutAtMcap') or coin.get('usd_market_cap')
+    desc = re.sub(r'\s+', ' ', str(enriched.get('description') or coin.get('description') or '')).strip()[:300]
     return {
         'coin_name': name or None,
         'ticker': f'${symbol}' if symbol else None,
         'current_market_cap_usd': mcap,
         'current_market_cap_label': _format_mcap(mcap),
-        'liquidity_usd': coin.get('liquidity') or row.get('liquidity'),
+        'liquidity_usd': enriched.get('liquidity_usd') or coin.get('liquidity') or row.get('liquidity'),
+        'volume_24h_usd': enriched.get('volume_h24_usd'),
         'coin_description': desc or None,
-        'linked_metadata': links or None,
-        'other_public_holder_notes': None,
+        'linked_x_post': enriched.get('x_post'),
+        'websites': enriched.get('websites') or None,
+        'socials': enriched.get('socials') or None,
+        'other_public_holder_notes': enriched.get('public_callouts') or None,
+        'has_verified_proof_image': bool(enriched.get('proof_image_url')),
         'private_internal_caller_note': _strip_private_note(source.get('name', ''), row.get('thesis', '')) or None,
     }
 
@@ -139,7 +175,86 @@ def _is_valid_callout(text, source_name, mint):
     return True
 
 
-def _run_codex(prompt, timeout=LLM_TIMEOUT_SECONDS):
+def _load_llm_env(env_path=LLM_ENV_PATH):
+    values = {}
+    try:
+        if env_path and Path(env_path).exists():
+            for line in Path(env_path).read_text(errors='ignore').splitlines():
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                k, v = line.split('=', 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k and v:
+                    values[k] = v
+    except OSError:
+        pass
+    for k in ('OPENAI_API_KEY', 'OPENAI_MODEL', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_MODEL'):
+        if os.environ.get(k):
+            values[k] = os.environ[k]
+    return values
+
+
+def _call_openai(prompt, api_key, model='gpt-4o-mini', timeout=LLM_HTTP_TIMEOUT_SECONDS, opener=None):
+    opener = opener or urllib.request.urlopen
+    payload = json.dumps({
+        'model': model,
+        'response_format': {'type': 'json_object'},
+        'temperature': 0.5,
+        'max_tokens': 220,
+        'messages': [
+            {'role': 'system', 'content': CALLOUT_SYSTEM_PROMPT},
+            {'role': 'user', 'content': prompt},
+        ],
+    }).encode('utf-8')
+    req = urllib.request.Request(
+        'https://api.openai.com/v1/chat/completions',
+        data=payload,
+        headers={
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + api_key,
+        },
+        method='POST',
+    )
+    try:
+        with opener(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode('utf-8', errors='ignore'))
+        return data['choices'][0]['message']['content']
+    except Exception:
+        return None
+
+
+def _call_gemini(prompt, api_key, model='gemini-2.5-flash', timeout=LLM_HTTP_TIMEOUT_SECONDS, opener=None):
+    opener = opener or urllib.request.urlopen
+    url = (
+        f'https://generativelanguage.googleapis.com/v1beta/models/'
+        f'{urllib.parse.quote(model, safe="")}:generateContent?key={urllib.parse.quote(api_key, safe="")}'
+    )
+    payload = json.dumps({
+        'systemInstruction': {'parts': [{'text': CALLOUT_SYSTEM_PROMPT}]},
+        'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
+        'generationConfig': {
+            'responseMimeType': 'application/json',
+            'temperature': 0.5,
+            'maxOutputTokens': 220,
+        },
+    }).encode('utf-8')
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={'Content-Type': 'application/json'},
+        method='POST',
+    )
+    try:
+        with opener(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode('utf-8', errors='ignore'))
+        return data['candidates'][0]['content']['parts'][0]['text']
+    except Exception:
+        return None
+
+
+def _run_codex(full_prompt, timeout=LLM_CLI_TIMEOUT_SECONDS):
     codex = CODEX_BIN if Path(CODEX_BIN).exists() else 'codex'
     env = {
         **os.environ,
@@ -150,7 +265,7 @@ def _run_codex(prompt, timeout=LLM_TIMEOUT_SECONDS):
     try:
         res = subprocess.run(
             [codex, 'exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-o', str(out_path), '-'],
-            input=prompt,
+            input=full_prompt,
             text=True,
             capture_output=True,
             timeout=timeout,
@@ -165,18 +280,43 @@ def _run_codex(prompt, timeout=LLM_TIMEOUT_SECONDS):
         out_path.unlink(missing_ok=True)
 
 
-def _fallback_callout(source, row):
+def _default_llm_runner(user_prompt, env_path=LLM_ENV_PATH, opener=None):
+    cfg = _load_llm_env(env_path)
+    if cfg.get('OPENAI_API_KEY'):
+        out = _call_openai(user_prompt, cfg['OPENAI_API_KEY'], cfg.get('OPENAI_MODEL', 'gpt-4o-mini'), opener=opener)
+        if out:
+            return out
+    gemini_key = cfg.get('GEMINI_API_KEY') or cfg.get('GOOGLE_API_KEY')
+    if gemini_key:
+        out = _call_gemini(user_prompt, gemini_key, cfg.get('GEMINI_MODEL', 'gemini-2.5-flash'), opener=opener)
+        if out:
+            return out
+    full_prompt = CALLOUT_SYSTEM_PROMPT + '\n\n' + user_prompt
+    return _run_codex(full_prompt)
+
+
+def _fallback_callout(source, row, enriched=None):
+    enriched = enriched or {}
     coin = row.get('coin') or {}
-    symbol = re.sub(r'[^A-Za-z0-9_]', '', str(coin.get('symbol') or ''))[:24]
-    name = re.sub(r'\s+', ' ', str(coin.get('name') or '')).strip()[:60]
+    symbol = re.sub(r'[^A-Za-z0-9_]', '', str(enriched.get('symbol') or coin.get('symbol') or ''))[:24]
+    name = re.sub(r'\s+', ' ', str(enriched.get('coin_name') or coin.get('name') or '')).strip()[:60]
     label = f'${symbol}' if symbol else (name or 'this runner')
-    mcap_label = _format_mcap(row.get('calledOutAtMcap') or coin.get('usd_market_cap'))
+    mcap_label = _format_mcap(enriched.get('market_cap_usd') or row.get('calledOutAtMcap') or coin.get('usd_market_cap'))
+    x_post = enriched.get('x_post') or {}
     thesis = re.sub(r'\s+', ' ', str(row.get('thesis') or '')).strip()
     private_bio = (
         (source.get('name', '') and source['name'].lower() in thesis.lower())
         or bool(re.search(r'https?://pump\.fun/(?:profile|callouts)/|highlight_callout=|@(?:\[[^\]]*\]\([^)]*\)|[\w]+)', thesis, re.I))
         or bool(re.search(r"\b(?:i|i['’]m|im|i['’]ve|ive|i['’]ll|i['’]d|my|me|mine|we['’]ve)\b", thesis, re.I))
     )
+    if x_post.get('author_name') and x_post.get('text'):
+        snippet = re.sub(r'https?://\S+', '', str(x_post['text'])).strip()
+        snippet = re.sub(r'@\w+', '', snippet).strip()[:110]
+        if snippet:
+            line = f"{label} is catching flow off the {x_post['author_name']} X catalyst."
+            if mcap_label:
+                line += f' sitting around {mcap_label} mc while attention is building.'
+            return line
     if not private_bio and re.search(r'\bpaired\b.*\bduck\b', thesis, re.I):
         line = f'{label} is trading as the clean pair for the duck runner.'
         if mcap_label:
@@ -187,28 +327,42 @@ def _fallback_callout(source, row):
     return f'taking a shot on {label} here while early volume and attention are picking up.'
 
 
-def generate_callout_json(source, row, runner=None):
-    inputs = _build_inputs(source, row)
-    prompt = (
-        CALLOUT_SYSTEM_PROMPT
-        + '\n\nVerified inputs (JSON):\n'
-        + json.dumps(inputs, ensure_ascii=False)
-        + '\n\nReturn ONLY the JSON object.'
-    )
-    raw = (runner or _run_codex)(prompt)
-    return _extract_json_object(raw)
-
-
-def source_draft(source, row, use_llm=False, runner=None):
+def generate_callout_result(source, row, enriched=None, use_llm=False, runner=None):
+    if is_negative_call(row.get('thesis', '')):
+        return {'action': 'skip_negative', 'callout': '', 'attach_proof_image': False, 'proof_image_url': None}
+    inputs = _build_inputs(source, row, enriched=enriched)
+    proof_image_url = (enriched or {}).get('proof_image_url')
     callout = None
+    attach_proof = False
     if use_llm or runner is not None:
-        parsed = generate_callout_json(source, row, runner=runner)
+        user_prompt = (
+            'Verified inputs (JSON):\n'
+            + json.dumps(inputs, ensure_ascii=False)
+            + '\n\nReturn ONLY the JSON object.'
+        )
+        raw = (runner or _default_llm_runner)(user_prompt)
+        parsed = _extract_json_object(raw)
+        if parsed and parsed.get('action') == 'skip_negative':
+            return {'action': 'skip_negative', 'callout': '', 'attach_proof_image': False, 'proof_image_url': None}
         if parsed and parsed.get('action') == 'publish':
             candidate = re.sub(r'\n{3,}', '\n\n', str(parsed.get('callout') or '')).strip()
             if _is_valid_callout(candidate, source.get('name', ''), row.get('mint', '')):
                 callout = candidate
+                attach_proof = bool(parsed.get('attach_proof_image')) and bool(proof_image_url)
     if not callout:
-        callout = _fallback_callout(source, row)
+        callout = _fallback_callout(source, row, enriched=enriched)
+    return {
+        'action': 'publish',
+        'callout': callout,
+        'attach_proof_image': attach_proof,
+        'proof_image_url': proof_image_url if attach_proof else None,
+    }
+
+
+def source_draft(source, row, use_llm=False, enrich=False, runner=None, opener=None):
+    enriched = enrich_signal(row.get('mint', ''), row=row, opener=opener) if enrich else None
+    result = generate_callout_result(source, row, enriched=enriched, use_llm=use_llm, runner=runner)
+    callout = result['callout'] or _fallback_callout(source, row, enriched=enriched)
     # Existing worker versions validate these audit lines before reserving money.
     # The publisher removes the envelope before sending anything to Pump.
     return (
@@ -216,3 +370,48 @@ def source_draft(source, row, use_llm=False, runner=None):
         + INTERNAL_MARKER
         + f"Source: {source['profile']}\nCall: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}"
     )
+
+
+def enrich_claim_payload(root, signal_id, mint, opener=None, runner=None):
+    """Run post-buy enrichment + LLM trench copywriting at PublicationQueue.claim()."""
+    root = Path(root)
+    row = {'mint': mint, 'calloutId': signal_id, 'coin': {}}
+    source = {'name': '', 'profile': ''}
+    ledger = root / 'data/ledger.sqlite3'
+    if ledger.exists():
+        try:
+            with sqlite3.connect(f'file:{ledger}?mode=ro', uri=True, timeout=5) as c:
+                c.row_factory = sqlite3.Row
+                sig = c.execute(
+                    'SELECT source, thesis, market_cap FROM signals WHERE id=?',
+                    (signal_id,),
+                ).fetchone()
+                if sig:
+                    source['name'] = sig['source'] or ''
+                    row['thesis'] = sig['thesis'] or ''
+                    row['calledOutAtMcap'] = sig['market_cap']
+        except sqlite3.Error:
+            pass
+    enriched = enrich_signal(mint, row=row, opener=opener)
+    result = generate_callout_result(source, row, enriched=enriched, use_llm=True, runner=runner)
+    return {
+        'callout': result['callout'] or _fallback_callout(source, row, enriched=enriched),
+        'proof_image_url': result.get('proof_image_url'),
+        'action': result.get('action', 'publish'),
+    }
+
+
+def _main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--claim-rewrite', action='store_true')
+    ap.add_argument('--root', default=str(Path(__file__).resolve().parent))
+    ap.add_argument('--signal-id', required=False)
+    ap.add_argument('--mint', required=False)
+    args = ap.parse_args()
+    if args.claim_rewrite and args.signal_id and args.mint:
+        out = enrich_claim_payload(args.root, args.signal_id, args.mint)
+        print(json.dumps(out, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    _main()
