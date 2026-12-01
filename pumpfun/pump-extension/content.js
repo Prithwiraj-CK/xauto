@@ -8,7 +8,7 @@ if(!globalThis.sinclairPumpConnector){
  const buttons=(root,label)=>[...root.querySelectorAll('button,[role="menuitem"]')].filter(e=>visible(e)&&(typeof label==='string'?normalized(e.textContent)===label:label.test(normalized(e.textContent))));
  const wait=async fn=>{for(let n=0;n<80;n++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,250));}throw Error('PUMP_UI_TIMEOUT');};
  const identity=()=>{
-  const header=[...document.querySelectorAll('a[href]')].find(a=>visible(a)&&(a.getAttribute('aria-label')==='View profile'||a.getAttribute('title')==='View profile'));
+  const header=[...document.querySelectorAll('a[href]')].find(a=>visible(a)&&(['View profile','Account'].includes(a.getAttribute('aria-label'))||a.getAttribute('title')==='View profile'));
   return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT?ACCOUNT:null,
    wallet:location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture")?WALLET:null};
  };

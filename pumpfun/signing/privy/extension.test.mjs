@@ -45,3 +45,16 @@ test('published profile list item is verified without clicking submit again',asy
  await sandbox.runWork({phase:'verify',draft:'fixture thesis',signal_id:'fixture',mint:'mint'});
  assert.deepEqual(calls,['receipt']);
 });
+test('Account label recognizes only the same signed-in profile; old and wrong identities remain checked',()=>{
+ const code=readFileSync(new URL('content.js',dir),'utf8').replace('setInterval(tick,5000);tick();','globalThis.readIdentity=identity;');
+ for(const [label,href,visible,expected] of [
+  ['Account','/profile/Sinclair6969',true,'Sinclair6969'],
+  ['View profile','/profile/Sinclair6969',true,'Sinclair6969'],
+  ['Account','/profile/somebodyelse',true,null],
+  ['Account','/profile/Sinclair6969',false,null],
+  ['Some other link','/profile/Sinclair6969',true,null]]){
+  const header={getClientRects:()=>visible?[{}]:[],getAttribute:key=>key==='href'?href:key==='aria-label'?label:null};
+  const sandbox={chrome:{},document:{images:[],querySelectorAll:()=>[header]},location:{pathname:'/profile/Sinclair6969'},setTimeout};
+  vm.createContext(sandbox);vm.runInContext(code,sandbox);assert.equal(sandbox.readIdentity().account,expected);
+ }
+});
