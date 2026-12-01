@@ -92,5 +92,22 @@ class SourceMonitor(unittest.TestCase):
     with patch.object(s,'fetch_profile',return_value='<html>no profile data</html>'),patch.object(s.time,'sleep'):s.source_cycle()
     with s.conn() as c:self.assertIn('coverage unavailable',c.execute('select status from sources').fetchone()[0])
   finally:s.DB,s.CONFIG=old_db,old_config
+ def test_shallow_ssr_profile_falls_back_to_public_portfolio_api(self):
+  old_db,old_config=s.DB,s.CONFIG
+  try:
+   with tempfile.TemporaryDirectory() as folder:
+    s.DB=Path(folder)/'ledger.sqlite3'
+    s.CONFIG={**s.CONFIG,'watchlist':[{'name':'fixture','wallet':'fixtureWallet','profile':'https://pump.fun/profile/fixtureWallet'}]}
+    s.init()
+    api_payload=json.dumps({'positions':[{'coinMint':'fixtureMint','chainId':1399811149,'callout':{'calloutId':'api-call','calloutTimestamp':'2026-11-29T00:00:00Z','thesis':'api thesis'}}]})
+    def fake_fetch(url):
+     if 'user-portfolio/fixtureWallet/public' in url:return api_payload
+     return '<html>ProfileShallowRoute</html>'
+    with patch.object(s,'fetch_profile',side_effect=fake_fetch),patch.object(s.time,'sleep'):
+     s.source_cycle()
+    with s.conn() as c:
+     self.assertEqual(c.execute('select seen from sources').fetchone()[0],1)
+     self.assertEqual(c.execute('select status from sources').fetchone()[0],'ok (partial profile coverage)')
+  finally:s.DB,s.CONFIG=old_db,old_config
 
 if __name__=='__main__':unittest.main()

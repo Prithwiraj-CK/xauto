@@ -32,7 +32,7 @@ def fetch_profile(url,opener=None,clock=None,sleeper=None):
   try:
    remaining=deadline-clock()
    if remaining<=0:raise TimeoutError('Profile request deadline')
-   req=urllib.request.Request(url,headers={'User-Agent':'SinclairCallDesk/1.0'})
+   req=urllib.request.Request(url,headers={'User-Agent':'SinclairCallDesk/1.0','Origin':'https://pump.fun'})
    with opener(req,timeout=min(10,remaining)) as response:
     chunks=[];size=0
     while True:
@@ -74,13 +74,6 @@ def flight_json_values(text):
   offset=end+1
 
 def extract(html):
- chunks=[]
- for s in re.findall(r'<script[^>]*>(.*?)</script>',html,re.S):
-  m=re.fullmatch(r'self\.__next_f\.push\((.*)\)',s)
-  if m:
-   try:
-    a=json.loads(m[1]);chunks.append(a[1] if isinstance(a[1],str) else '')
-   except (ValueError,IndexError):pass
  rows={}
  def walk(v):
   if isinstance(v,dict):
@@ -90,7 +83,29 @@ def extract(html):
    for child in v.values():walk(child)
   elif isinstance(v,list):
    for child in v:walk(child)
+ stripped=(html or '').lstrip()
+ if stripped.startswith(('{','[')):
+  try:
+   walk(json.loads(stripped))
+   return list(rows.values())
+  except ValueError:pass
+ chunks=[]
+ for s in re.findall(r'<script[^>]*>(.*?)</script>',html,re.S):
+  m=re.fullmatch(r'self\.__next_f\.push\((.*)\)',s)
+  if m:
+   try:
+    a=json.loads(m[1]);chunks.append(a[1] if isinstance(a[1],str) else '')
+   except (ValueError,IndexError):pass
  for value in flight_json_values(''.join(chunks)):walk(value)
+ return list(rows.values())
+
+def fetch_portfolio_callouts(wallet):
+ if not wallet:return []
+ rows={}
+ for filt in ('open','closed'):
+  url=f'https://frontend-api-v3.pump.fun/user-portfolio/{urllib.parse.quote(wallet,safe="")}/public?filter={filt}&page=0&pageSize=100'
+  for row in extract(fetch_profile(url)):
+   rows[row['calloutId']]=row
  return list(rows.values())
 SOURCE_ALERT_CONSECUTIVE_FAILURES=2
 def _source_health(c,name):
@@ -106,7 +121,9 @@ def source_cycle():
   try:
    html=fetch_profile(source['profile'])
    rows=extract(html)
-   if not rows:
+   if not rows and source.get('wallet'):
+    rows=fetch_portfolio_callouts(source['wallet'])
+   elif not rows:
     time.sleep(1)
     rows=extract(fetch_profile(source['profile']))
    now=time.time()
@@ -250,7 +267,9 @@ def recover_publication_receipts():
    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='pump_publication_tasks'").fetchone():return []
    if not c.execute("SELECT 1 FROM pump_publication_tasks WHERE state='uncertain' LIMIT 1").fetchone():return []
   from publication_recovery import recover,PROFILE
-  return recover(ROOT,extract(fetch_profile(PROFILE)))
+  rows=extract(fetch_profile(PROFILE))
+  if not rows:rows=fetch_portfolio_callouts('6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL')
+  return recover(ROOT,rows)
  except Exception as e:
   with conn() as c:c.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',('publication_recovery_error',type(e).__name__))
   return []
