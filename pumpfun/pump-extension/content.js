@@ -9,9 +9,21 @@ if(!globalThis.sinclairPumpConnector){
  const wait=async fn=>{for(let n=0;n<80;n++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,250));}throw Error('PUMP_UI_TIMEOUT');};
  const identity=()=>{
   const header=[...document.querySelectorAll('a[href]')].find(a=>visible(a)&&(['View profile','Account'].includes(a.getAttribute('aria-label'))||a.getAttribute('title')==='View profile'));
-  return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT?ACCOUNT:null,
-   wallet:location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture")?WALLET:null};
+  const ownWallet=location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture");
+  const ownerControls=ownWallet&&buttons(document,'Edit profile').length===1;
+  const menu=document.querySelector('[role="dialog"][aria-label="Account"]');
+  const menuProfile=menu&&[...menu.querySelectorAll('a[href]')].find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&normalized(a.textContent).includes('@'+ACCOUNT));
+  return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT||ownerControls||menuProfile?ACCOUNT:null,
+   wallet:ownWallet?WALLET:null};
  };
+ async function checkedIdentity(){
+  let current=identity();if(current.account)return current;
+  const account=document.querySelector('[role="button"][aria-label="Account"],button[aria-label="Account"]');
+  if(!visible(account))return current;
+  account.click();
+  try{return await wait(()=>{current=identity();return current.account?current:null;});}
+  finally{if(document.querySelector('[role="dialog"][aria-label="Account"]'))account.click();}
+ }
  let busy=false;
  async function work(task){
   if(task.phase==='submitting')throw Error('INTERRUPTED_SUBMISSION_REQUIRES_REVIEW');
@@ -32,7 +44,7 @@ if(!globalThis.sinclairPumpConnector){
   }
   if(location.pathname!==coin){location.assign('https://pump.fun'+coin);return;}
   await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
-  await wait(()=>identity().account===ACCOUNT);
+  if((await checkedIdentity()).account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
   const create=await wait(()=>buttons(document,'Create')[0]);create.click();
   const call=await wait(()=>buttons(document,'Callout')[0]);call.click();
   const dialog=await wait(()=>[...document.querySelectorAll('[role="dialog"]')].find(d=>visible(d)&&d.textContent.includes('Add your callout')));
@@ -53,7 +65,7 @@ if(!globalThis.sinclairPumpConnector){
  async function tick(){
   if(busy)return;busy=true;let task;
   try{
-   const r=await message({type:'tick',identity:identity()});task=r.pendingTask;
+   const r=await message({type:'tick',identity:await checkedIdentity()});task=r.pendingTask;
    if(r.require_profile&&!task&&location.pathname!=='/profile/'+ACCOUNT)location.assign('https://pump.fun/profile/'+ACCOUNT);
    if(task)await work(task);
   }catch{if(task)try{await message({type:'failed',signal_id:task.signal_id});}catch{}}

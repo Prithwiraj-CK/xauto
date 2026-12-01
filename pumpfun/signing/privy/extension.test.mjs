@@ -26,7 +26,7 @@ test('eligible holder with the standard $1 notice reaches submission preparation
  class Area{dispatchEvent(){}}
  Object.defineProperty(Area.prototype,'value',{set(v){filled=v;}});
  const field=new Area();
- const document={images:[],querySelector:()=>({}),querySelectorAll:q=>q==='a[href]'?[header]:q==='[role="dialog"]'?[dialog]:[create,call]};
+ const document={images:[],querySelector:q=>q.startsWith('[role=')?null:({}),querySelectorAll:q=>q==='a[href]'?[header]:q==='[role="dialog"]'?[dialog]:[create,call]};
  const chrome={runtime:{sendMessage:async m=>{if(m.type==='submitting'){submitting=true;return {error:'TEST_STOP_BEFORE_POST'};}return {};}}};
  let code=readFileSync(new URL('content.js',dir),'utf8').replace('setInterval(tick,5000);tick();','globalThis.runWork=work;');
  const sandbox={chrome,document,HTMLTextAreaElement:Area,Event:class{},location:{pathname:'/coin/mint'},setTimeout};
@@ -54,7 +54,25 @@ test('Account label recognizes only the same signed-in profile; old and wrong id
   ['Account','/profile/Sinclair6969',false,null],
   ['Some other link','/profile/Sinclair6969',true,null]]){
   const header={getClientRects:()=>visible?[{}]:[],getAttribute:key=>key==='href'?href:key==='aria-label'?label:null};
-  const sandbox={chrome:{},document:{images:[],querySelectorAll:()=>[header]},location:{pathname:'/profile/Sinclair6969'},setTimeout};
+  const sandbox={chrome:{},document:{images:[],querySelector:()=>null,querySelectorAll:()=>[header]},location:{pathname:'/profile/Sinclair6969'},setTimeout};
   vm.createContext(sandbox);vm.runInContext(code,sandbox);assert.equal(sandbox.readIdentity().account,expected);
  }
+});
+test('new Pump layout requires wallet ownership controls or the signed-in Account dialog',()=>{
+ const wallet='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
+ const code=readFileSync(new URL('content.js',dir),'utf8').replace('setInterval(tick,5000);tick();','globalThis.readIdentity=identity;');
+ function read({ownWallet=false,edit=false,menuHref=null,menuName='@Sinclair6969'}){
+  const visible={getClientRects:()=>[{}]},link={...visible,textContent:menuName,getAttribute:k=>k==='href'?menuHref:null};
+  const menu=menuHref?{querySelectorAll:()=>[link]}:null;
+  const document={images:ownWallet?[{...visible,alt:wallet+"'s profile picture"}]:[],querySelector:()=>menu,
+   querySelectorAll:q=>q==='a[href]'?[]:edit?[{...visible,textContent:'Edit profile'}]:[]};
+  const sandbox={chrome:{},document,location:{pathname:'/profile/Sinclair6969'},setTimeout};
+  vm.createContext(sandbox);vm.runInContext(code,sandbox);return sandbox.readIdentity();
+ }
+ assert.equal(read({ownWallet:true,edit:true}).account,'Sinclair6969');
+ assert.equal(read({ownWallet:true}).account,null);
+ assert.equal(read({edit:true}).account,null);
+ assert.equal(read({menuHref:'/profile/Sinclair6969'}).account,'Sinclair6969');
+ assert.equal(read({menuHref:'/profile/somebodyelse'}).account,null);
+ assert.equal(read({menuHref:'/profile/Sinclair6969',menuName:'@somebodyelse'}).account,null);
 });
