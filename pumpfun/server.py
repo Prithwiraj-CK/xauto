@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Local-only call monitor and prospective paper ledger. Never executes trades."""
-import argparse,csv,io,json,os,re,sqlite3,threading,time,urllib.request,urllib.parse,urllib.error
+import argparse,csv,http.client,io,json,os,re,socket,sqlite3,threading,time,urllib.request,urllib.parse,urllib.error
 from datetime import datetime,timezone
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
@@ -18,22 +18,22 @@ def conn():
 def init():
  ROOT.joinpath('data').mkdir(exist_ok=True)
  with conn() as c:
-  c.executescript('''CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS sources(name TEXT PRIMARY KEY,checked_at TEXT,status TEXT,seen INTEGER);CREATE TABLE IF NOT EXISTS signals(id TEXT PRIMARY KEY,source TEXT,mint TEXT,created_at TEXT,observed_at TEXT,thesis TEXT,market_cap REAL,status TEXT,draft TEXT);CREATE TABLE IF NOT EXISTS publications(id INTEGER PRIMARY KEY,signal_id TEXT,platform TEXT,url TEXT UNIQUE,published_at TEXT);CREATE TABLE IF NOT EXISTS paper(id INTEGER PRIMARY KEY,signal_id TEXT UNIQUE,published_at REAL,entry_at REAL,entry REAL,mark REAL,exit REAL,exit_at REAL,qty REAL,cost REAL,status TEXT,reason TEXT,peak REAL,low REAL,quoted_at REAL,rules TEXT);CREATE TABLE IF NOT EXISTS scroll_campaigns(id TEXT PRIMARY KEY,url TEXT UNIQUE,published_at TEXT,ends_at TEXT);CREATE TABLE IF NOT EXISTS quotes(id INTEGER PRIMARY KEY,mint TEXT,at REAL,price REAL,liquidity REAL);''')
+  c.executescript('''CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS sources(name TEXT PRIMARY KEY,checked_at TEXT,status TEXT,seen INTEGER);CREATE TABLE IF NOT EXISTS source_health(name TEXT PRIMARY KEY,fail_streak INTEGER NOT NULL DEFAULT 0,alerted INTEGER NOT NULL DEFAULT 0);CREATE TABLE IF NOT EXISTS signals(id TEXT PRIMARY KEY,source TEXT,mint TEXT,created_at TEXT,observed_at TEXT,thesis TEXT,market_cap REAL,status TEXT,draft TEXT);CREATE TABLE IF NOT EXISTS publications(id INTEGER PRIMARY KEY,signal_id TEXT,platform TEXT,url TEXT UNIQUE,published_at TEXT);CREATE TABLE IF NOT EXISTS paper(id INTEGER PRIMARY KEY,signal_id TEXT UNIQUE,published_at REAL,entry_at REAL,entry REAL,mark REAL,exit REAL,exit_at REAL,qty REAL,cost REAL,status TEXT,reason TEXT,peak REAL,low REAL,quoted_at REAL,rules TEXT);CREATE TABLE IF NOT EXISTS scroll_campaigns(id TEXT PRIMARY KEY,url TEXT UNIQUE,published_at TEXT,ends_at TEXT);CREATE TABLE IF NOT EXISTS quotes(id INTEGER PRIMARY KEY,mint TEXT,at REAL,price REAL,liquidity REAL);''')
   notify.init(c)
   c.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('started_at',utc()))
   c.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('paused','false'))
 def request_json(url):
  req=urllib.request.Request(url,headers={'User-Agent':'SinclairCallDesk/1.0'})
  with urllib.request.urlopen(req,timeout=20) as r:return json.load(r)
-def fetch_profile(url,opener=None,clock=None):
- opener=opener or urllib.request.urlopen;clock=clock or time.monotonic
- deadline=clock()+12
- for attempt in range(2):
+def fetch_profile(url,opener=None,clock=None,sleeper=None):
+ opener=opener or urllib.request.urlopen;clock=clock or time.monotonic;sleeper=sleeper or time.sleep
+ deadline=clock()+20
+ for attempt in range(3):
   try:
    remaining=deadline-clock()
    if remaining<=0:raise TimeoutError('Profile request deadline')
    req=urllib.request.Request(url,headers={'User-Agent':'SinclairCallDesk/1.0'})
-   with opener(req,timeout=min(6,remaining)) as response:
+   with opener(req,timeout=min(10,remaining)) as response:
     chunks=[];size=0
     while True:
      if clock()>=deadline:raise TimeoutError('Profile read deadline')
@@ -44,9 +44,11 @@ def fetch_profile(url,opener=None,clock=None):
      chunks.append(chunk)
     return b''.join(chunks).decode()
   except urllib.error.HTTPError as e:
-   if e.code<500 or attempt or clock()>=deadline:raise
-  except (urllib.error.URLError,TimeoutError):
-   if attempt or clock()>=deadline:raise
+   if e.code<500 or attempt>=2 or clock()>=deadline:raise
+  except (urllib.error.URLError,TimeoutError,socket.timeout,http.client.HTTPException,ConnectionResetError):
+   if attempt>=2 or clock()>=deadline:raise
+  wait=min(0.5*(attempt+1),max(0.0,deadline-clock()))
+  if wait>0:sleeper(wait)
  raise TimeoutError('Profile request deadline')
 
 def flight_json_values(text):
@@ -90,6 +92,12 @@ def extract(html):
    for child in v:walk(child)
  for value in flight_json_values(''.join(chunks)):walk(value)
  return list(rows.values())
+SOURCE_ALERT_CONSECUTIVE_FAILURES=2
+def _source_health(c,name):
+ row=c.execute('SELECT fail_streak,alerted FROM source_health WHERE name=?',(name,)).fetchone()
+ return (int(row['fail_streak']),int(row['alerted'])) if row else (None,None)
+def _set_source_health(c,name,fail_streak,alerted):
+ c.execute('INSERT OR REPLACE INTO source_health VALUES (?,?,?)',(name,int(fail_streak),int(alerted)))
 def source_cycle():
  expire_signals()
  with conn() as c:started=c.execute("SELECT value FROM meta WHERE key='started_at'").fetchone()[0]
@@ -97,7 +105,11 @@ def source_cycle():
  for source in CONFIG['watchlist']:
   try:
    html=fetch_profile(source['profile'])
-   rows=extract(html);now=time.time()
+   rows=extract(html)
+   if not rows:
+    time.sleep(1)
+    rows=extract(fetch_profile(source['profile']))
+   now=time.time()
    with conn() as c:
     for row in rows:
      stamp=row.get('calloutTimestamp')
@@ -111,19 +123,33 @@ def source_cycle():
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
      notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nPublic call preview (caller tracking stays private):\n{public_draft(signal['draft'])}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")
     old=c.execute('SELECT status FROM sources WHERE name=?',(source['name'],)).fetchone()
+    streak,alerted=_source_health(c,source['name'])
     status='ok (partial profile coverage)' if rows else 'No callouts extracted; coverage unavailable'
-    if old and not old[0].startswith('ok') and rows:
-     notify.enqueue(c,'source-recovered:'+source['name']+':'+str(int(now//3600)),'Source monitoring recovered',source['name']+': profile fetch and parsing succeeded; '+str(len(rows))+' visible callouts checked. Profile coverage remains partial.')
-    if not rows and (not old or old[0]!=status):
-     notify.enqueue(c,'source-empty:'+source['name']+':'+str(int(now//3600)),'Source coverage unavailable',source['name']+': the profile returned no extractable Solana callouts. This is not evidence of no new calls.')
+    if rows:
+     was_alerted=(alerted==1) if alerted is not None else bool(old and not old[0].startswith('ok'))
+     if was_alerted:
+      notify.enqueue(c,'source-recovered:'+source['name']+':'+str(int(now//3600)),'Source monitoring recovered',source['name']+': profile fetch and parsing succeeded; '+str(len(rows))+' visible callouts checked. Profile coverage remains partial.')
+     _set_source_health(c,source['name'],0,0)
+    else:
+     new_streak=(streak or 0)+1
+     new_alerted=alerted or 0
+     if new_streak>=SOURCE_ALERT_CONSECUTIVE_FAILURES and (not new_alerted or not old or old[0]!=status):
+      notify.enqueue(c,'source-empty:'+source['name']+':'+str(int(now//3600)),'Source coverage unavailable',source['name']+': the profile returned no extractable Solana callouts. This is not evidence of no new calls.')
+      new_alerted=1
+     _set_source_health(c,source['name'],new_streak,new_alerted)
     c.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?,?)',(source['name'],utc(),status,len(rows)))
   except Exception as e:
    with conn() as c:
     safe_error=f'{type(e).__name__}'+(f' HTTP {e.code}' if hasattr(e,'code') else '')
     if isinstance(e,urllib.error.URLError) and not hasattr(e,'code'):safe_error+=' ('+type(e.reason).__name__+')'
     old=c.execute('SELECT status FROM sources WHERE name=?',(source['name'],)).fetchone()
-    if not old or old[0]!=safe_error:
+    streak,alerted=_source_health(c,source['name'])
+    new_streak=(streak or 0)+1
+    new_alerted=alerted or 0
+    if new_streak>=SOURCE_ALERT_CONSECUTIVE_FAILURES and (not new_alerted or not old or old[0]!=safe_error):
      notify.enqueue(c,'source-error:'+source['name']+':'+str(int(time.time()//3600)),'Source monitoring issue',source['name']+': '+safe_error+'; coverage may be incomplete.')
+     new_alerted=1
+    _set_source_health(c,source['name'],new_streak,new_alerted)
     c.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?,?)',(source['name'],utc(),safe_error,0))
    if getattr(e,'code',None)==429:break
   time.sleep(.3)
