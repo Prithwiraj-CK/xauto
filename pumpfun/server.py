@@ -18,7 +18,7 @@ def conn():
 def init():
  ROOT.joinpath('data').mkdir(exist_ok=True)
  with conn() as c:
-  c.executescript('''CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS sources(name TEXT PRIMARY KEY,checked_at TEXT,status TEXT,seen INTEGER);CREATE TABLE IF NOT EXISTS source_health(name TEXT PRIMARY KEY,fail_streak INTEGER NOT NULL DEFAULT 0,alerted INTEGER NOT NULL DEFAULT 0);CREATE TABLE IF NOT EXISTS signals(id TEXT PRIMARY KEY,source TEXT,mint TEXT,created_at TEXT,observed_at TEXT,thesis TEXT,market_cap REAL,status TEXT,draft TEXT);CREATE TABLE IF NOT EXISTS publications(id INTEGER PRIMARY KEY,signal_id TEXT,platform TEXT,url TEXT UNIQUE,published_at TEXT);CREATE TABLE IF NOT EXISTS paper(id INTEGER PRIMARY KEY,signal_id TEXT UNIQUE,published_at REAL,entry_at REAL,entry REAL,mark REAL,exit REAL,exit_at REAL,qty REAL,cost REAL,status TEXT,reason TEXT,peak REAL,low REAL,quoted_at REAL,rules TEXT);CREATE TABLE IF NOT EXISTS scroll_campaigns(id TEXT PRIMARY KEY,url TEXT UNIQUE,published_at TEXT,ends_at TEXT);CREATE TABLE IF NOT EXISTS quotes(id INTEGER PRIMARY KEY,mint TEXT,at REAL,price REAL,liquidity REAL);''')
+  c.executescript('''CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS sources(name TEXT PRIMARY KEY,checked_at TEXT,status TEXT,seen INTEGER);CREATE TABLE IF NOT EXISTS source_health(name TEXT PRIMARY KEY,fail_streak INTEGER NOT NULL DEFAULT 0,alerted INTEGER NOT NULL DEFAULT 0);CREATE TABLE IF NOT EXISTS signals(id TEXT PRIMARY KEY,source TEXT,mint TEXT,created_at TEXT,observed_at TEXT,thesis TEXT,market_cap REAL,status TEXT,draft TEXT);CREATE TABLE IF NOT EXISTS publications(id INTEGER PRIMARY KEY,signal_id TEXT,platform TEXT,url TEXT UNIQUE,published_at TEXT);CREATE TABLE IF NOT EXISTS paper(id INTEGER PRIMARY KEY,signal_id TEXT UNIQUE,published_at REAL,entry_at REAL,entry REAL,mark REAL,exit REAL,exit_at REAL,qty REAL,cost REAL,status TEXT,reason TEXT,peak REAL,low REAL,quoted_at REAL,rules TEXT);CREATE TABLE IF NOT EXISTS scroll_campaigns(id TEXT PRIMARY KEY,url TEXT UNIQUE,published_at TEXT,ends_at TEXT);CREATE TABLE IF NOT EXISTS quotes(id INTEGER PRIMARY KEY,mint TEXT,at REAL,price REAL,liquidity REAL);CREATE TABLE IF NOT EXISTS signal_movements(signal_id TEXT PRIMARY KEY,source TEXT NOT NULL,mint TEXT NOT NULL,called_at REAL NOT NULL,call_mcap REAL,entry_price REAL,entry_at REAL,last_price REAL,last_liquidity REAL,last_at REAL,peak_price REAL,peak_at REAL,peak_pct REAL,low_price REAL,low_at REAL,low_pct REAL,caller_exited INTEGER NOT NULL DEFAULT 0,caller_exit_at TEXT,caller_exit_observed_at REAL,caller_exit_price REAL,caller_pnl_usd REAL,caller_pnl_pct REAL,caller_amount_held REAL,track_until REAL NOT NULL);CREATE TABLE IF NOT EXISTS signal_ticks(id INTEGER PRIMARY KEY,signal_id TEXT NOT NULL,at REAL NOT NULL,price REAL NOT NULL,liquidity REAL,UNIQUE(signal_id,at));CREATE INDEX IF NOT EXISTS idx_signal_ticks_sid_at ON signal_ticks(signal_id,at);''')
   notify.init(c)
   c.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('started_at',utc()))
   c.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('paused','false'))
@@ -79,7 +79,8 @@ def extract(html):
   if isinstance(v,dict):
    call=v.get('callout')
    if isinstance(call,dict) and call.get('calloutId') and v.get('coinMint') and v.get('chainId')==1399811149:
-    rows[call['calloutId']]={**call,'mint':v['coinMint'],'coin':v.get('coin') or {}}
+    pos={k:v.get(k) for k in ('isExited','updatedAt','amountHeld','pnlUsd','pnlPercentage','tokenPriceUsd') if k in v}
+    rows[call['calloutId']]={**call,'mint':v['coinMint'],'coin':v.get('coin') or {},**({'_position':pos} if pos else {})}
    for child in v.values():walk(child)
   elif isinstance(v,list):
    for child in v:walk(child)
@@ -107,6 +108,33 @@ def fetch_portfolio_callouts(wallet):
   for row in extract(fetch_profile(url)):
    rows[row['calloutId']]=row
  return list(rows.values())
+MOVEMENT_TRACK_HOURS=24
+def ensure_movement(c,signal_id,source_name,mint,called_at,call_mcap):
+ c.execute('INSERT OR IGNORE INTO signal_movements(signal_id,source,mint,called_at,call_mcap,track_until) VALUES (?,?,?,?,?,?)',(signal_id,source_name,mint,float(called_at),call_mcap,float(called_at)+MOVEMENT_TRACK_HOURS*3600))
+def record_caller_position(c,signal_id,pos,now):
+ if not isinstance(pos,dict) or not pos:return
+ m=c.execute('SELECT * FROM signal_movements WHERE signal_id=?',(signal_id,)).fetchone()
+ if not m:return
+ exited=1 if pos.get('isExited') is True else 0
+ held=pos.get('amountHeld');pnl_u=pos.get('pnlUsd');pnl_p=pos.get('pnlPercentage')
+ if exited and not m['caller_exited']:
+  exit_price=m['last_price'] if m['last_price'] is not None else pos.get('tokenPriceUsd')
+  c.execute('UPDATE signal_movements SET caller_exited=1,caller_exit_at=?,caller_exit_observed_at=?,caller_exit_price=?,caller_pnl_usd=?,caller_pnl_pct=?,caller_amount_held=? WHERE signal_id=?',(pos.get('updatedAt'),now,exit_price,pnl_u,pnl_p,held,signal_id))
+ else:
+  c.execute('UPDATE signal_movements SET caller_pnl_usd=?,caller_pnl_pct=?,caller_amount_held=? WHERE signal_id=?',(pnl_u,pnl_p,held,signal_id))
+def record_movement_tick(c,signal_id,price,liquidity,at):
+ c.execute('INSERT OR IGNORE INTO signal_ticks(signal_id,at,price,liquidity) VALUES (?,?,?,?)',(signal_id,at,price,liquidity))
+ m=c.execute('SELECT * FROM signal_movements WHERE signal_id=?',(signal_id,)).fetchone()
+ if not m:return
+ entry=m['entry_price'] if m['entry_price'] is not None else price
+ entry_at=m['entry_at'] if m['entry_at'] is not None else at
+ peak=max(m['peak_price'],price) if m['peak_price'] is not None else price
+ peak_at=m['peak_at'] if (m['peak_price'] is not None and m['peak_price']>=price) else at
+ low=min(m['low_price'],price) if m['low_price'] is not None else price
+ low_at=m['low_at'] if (m['low_price'] is not None and m['low_price']<=price) else at
+ peak_pct=((peak/entry)-1.0)*100.0 if entry else None
+ low_pct=((low/entry)-1.0)*100.0 if entry else None
+ c.execute('UPDATE signal_movements SET entry_price=?,entry_at=?,last_price=?,last_liquidity=?,last_at=?,peak_price=?,peak_at=?,peak_pct=?,low_price=?,low_at=?,low_pct=? WHERE signal_id=?',(entry,entry_at,price,liquidity,at,peak,peak_at,peak_pct,low,low_at,low_pct,signal_id))
 SOURCE_ALERT_CONSECUTIVE_FAILURES=2
 def _source_health(c,name):
  row=c.execute('SELECT fail_streak,alerted FROM source_health WHERE name=?',(name,)).fetchone()
@@ -129,17 +157,24 @@ def source_cycle():
    now=time.time()
    with conn() as c:
     for row in rows:
-     if c.execute('SELECT 1 FROM signals WHERE id=?',(row['calloutId'],)).fetchone():continue
      stamp=row.get('calloutTimestamp')
      if not stamp:continue
      try:created=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp()
      except ValueError:continue
-     fresh=created>=start_ts and 0<=now-created<=CONFIG['max_new_call_age_seconds']
-     negative=is_negative_call(row.get('thesis',''))
-     cap=row.get('calledOutAtMcap')
-     draft=source_draft(source,row,use_llm=False)
-     status_val='skipped_negative' if (fresh and negative) else ('ready' if fresh else 'baseline')
-     c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,status_val,draft))
+     existing=c.execute('SELECT status FROM signals WHERE id=?',(row['calloutId'],)).fetchone()
+     if not existing:
+      fresh=created>=start_ts and 0<=now-created<=CONFIG['max_new_call_age_seconds']
+      negative=is_negative_call(row.get('thesis',''))
+      cap=row.get('calledOutAtMcap')
+      draft=source_draft(source,row,use_llm=False)
+      status_val='skipped_negative' if (fresh and negative) else ('ready' if fresh else 'baseline')
+      c.execute('INSERT OR IGNORE INTO signals VALUES (?,?,?,?,?,?,?,?,?)',(row['calloutId'],source['name'],row['mint'],stamp,utc(),row.get('thesis',''),cap,status_val,draft))
+     else:
+      status_val=existing['status']
+     if status_val!='baseline' or (now-created<=MOVEMENT_TRACK_HOURS*3600 and created>=start_ts):
+      if status_val!='baseline':
+       ensure_movement(c,row['calloutId'],source['name'],row['mint'],created,row.get('calledOutAtMcap'))
+      record_caller_position(c,row['calloutId'],row.get('_position'),now)
     for signal in c.execute("SELECT * FROM signals WHERE source=? AND status='ready'",(source['name'],)).fetchall():
      notify.enqueue(c,'signal:'+signal['id'],'New source call · '+signal['source'],f"Mint: {signal['mint']}\nSource time: {signal['created_at']}\nDetected: {signal['observed_at']}\nSource: {source['profile']}\n\nSource thesis (unverified claims): {signal['thesis'][:550]}\n\nPublic call preview (caller tracking stays private):\n{public_draft(signal['draft'])}\n\nSource detected only: this alert does not confirm a buy or a published callout. Buy/sell confirmations and publication results are reported separately.")
     old=c.execute('SELECT status FROM sources WHERE name=?',(source['name'],)).fetchone()
@@ -207,19 +242,36 @@ def paper_tick(c,p,price,at):
  if reason:c.execute('UPDATE paper SET status=?,mark=?,exit=?,exit_at=?,reason=?,peak=?,low=?,quoted_at=? WHERE id=?',('closed',price,price*(1-slip)*(1-fee),at,reason,peak,low,at,p['id']))
  else:c.execute('UPDATE paper SET mark=?,peak=?,low=?,quoted_at=? WHERE id=?',(price,peak,low,at,p['id']))
 def price_cycle():
- with conn() as c:positions=[dict(p) for p in c.execute('SELECT paper.*,signals.mint FROM paper JOIN signals ON signal_id=signals.id WHERE paper.status IN (\'waiting\',\'open\')')]
- for p in positions:
+ now=time.time()
+ with conn() as c:
+  positions=[dict(p) for p in c.execute("SELECT paper.*,signals.mint FROM paper JOIN signals ON signal_id=signals.id WHERE paper.status IN ('waiting','open')")]
+  tracked=[dict(m) for m in c.execute('SELECT signal_id,mint FROM signal_movements WHERE track_until>=? ORDER BY called_at DESC LIMIT 25',(now,))]
+ mints=[]
+ for item in positions+tracked:
+  if item['mint'] not in mints:mints.append(item['mint'])
+ quotes_by_mint={}
+ for mint in mints:
   try:
-   q=quote(p['mint'])
-   if q:
-    price,liquidity=q;now=time.time()
-    if liquidity<10000:
-     with conn() as c:c.execute('UPDATE paper SET reason=? WHERE id=?',('Quote liquidity below $10,000; fill unavailable',p['id']))
-     continue
-    with conn() as c:
-     c.execute('INSERT INTO quotes(mint,at,price,liquidity) VALUES (?,?,?,?)',(p['mint'],now,price,liquidity));paper_tick(c,p,price,now)
+   q=quote(mint)
+   if q:quotes_by_mint[mint]=q
   except Exception as e:
-   with conn() as c:c.execute('UPDATE paper SET reason=? WHERE id=?',(f'Quote unavailable: {type(e).__name__}',p['id']))
+   for p in positions:
+    if p['mint']==mint:
+     with conn() as c:c.execute('UPDATE paper SET reason=? WHERE id=?',(f'Quote unavailable: {type(e).__name__}',p['id']))
+ ts=time.time()
+ for p in positions:
+  q=quotes_by_mint.get(p['mint'])
+  if not q:continue
+  price,liquidity=q
+  if liquidity<10000:
+   with conn() as c:c.execute('UPDATE paper SET reason=? WHERE id=?',('Quote liquidity below $10,000; fill unavailable',p['id']))
+   continue
+  with conn() as c:
+   c.execute('INSERT INTO quotes(mint,at,price,liquidity) VALUES (?,?,?,?)',(p['mint'],ts,price,liquidity));paper_tick(c,p,price,ts)
+ with conn() as c:
+  for m in tracked:
+   q=quotes_by_mint.get(m['mint'])
+   if q:record_movement_tick(c,m['signal_id'],q[0],q[1],ts)
 def report_events():
  with conn() as c:
   for row in c.execute("SELECT paper.*,signals.mint,signals.source FROM paper JOIN signals ON signal_id=signals.id WHERE paper.status IN ('open','closed','unfilled')").fetchall():
@@ -294,6 +346,18 @@ class Handler(BaseHTTPRequestHandler):
  def do_GET(self):
   if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):self.send(403,b'{}');return
   if self.path=='/api/state':self.send(200,json.dumps(snapshot()).encode())
+  elif self.path=='/api/backtest.json':
+   with conn() as c:
+    movements=[dict(r) for r in c.execute('SELECT * FROM signal_movements ORDER BY called_at DESC')]
+    ticks=[dict(r) for r in c.execute('SELECT signal_id,at,price,liquidity FROM signal_ticks ORDER BY signal_id,at')]
+   self.send(200,json.dumps({'movements':movements,'ticks':ticks}).encode())
+  elif self.path=='/api/backtest.csv':
+   with conn() as c:movements=[dict(r) for r in c.execute('SELECT * FROM signal_movements ORDER BY called_at DESC')]
+   buf=io.StringIO()
+   if movements:
+    w=csv.DictWriter(buf,fieldnames=list(movements[0]));w.writeheader();w.writerows(movements)
+   else:buf.write('signal_id,source,mint,called_at,peak_pct,low_pct,caller_exited\n')
+   self.send(200,buf.getvalue().encode(),'text/csv')
   elif self.path=='/api/export':
    data=snapshot()['paper'];buf=io.StringIO()
    if data:

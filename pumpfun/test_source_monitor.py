@@ -109,5 +109,35 @@ class SourceMonitor(unittest.TestCase):
      self.assertEqual(c.execute('select seen from sources').fetchone()[0],1)
      self.assertEqual(c.execute('select status from sources').fetchone()[0],'ok (partial profile coverage)')
   finally:s.DB,s.CONFIG=old_db,old_config
+ def test_signal_movements_record_ticks_peaks_drawdown_and_caller_close(self):
+  old_db,old_config=s.DB,s.CONFIG
+  try:
+   with tempfile.TemporaryDirectory() as folder:
+    s.DB=Path(folder)/'ledger.sqlite3'
+    s.CONFIG={**s.CONFIG,'watchlist':[{'name':'fixture','wallet':'fixtureWallet','profile':'https://pump.fun/profile/fixtureWallet'}]}
+    s.init()
+    now_iso=s.utc()
+    open_payload=json.dumps({'positions':[{'coinMint':'fixtureMint','chainId':1399811149,'isExited':False,'amountHeld':1000,'pnlUsd':50.0,'pnlPercentage':10.0,'callout':{'calloutId':'move-call','calloutTimestamp':now_iso,'thesis':'clean meme','calledOutAtMcap':25000}}]})
+    with patch.object(s,'fetch_profile',return_value=open_payload),patch.object(s.time,'sleep'):
+     s.source_cycle()
+    with patch.object(s,'quote',side_effect=[(0.0010,20000),(0.0014,22000),(0.0008,18000)]):
+     s.price_cycle();s.price_cycle();s.price_cycle()
+    closed_payload=json.dumps({'positions':[{'coinMint':'fixtureMint','chainId':1399811149,'isExited':True,'updatedAt':'2026-12-01T22:00:00Z','amountHeld':0,'pnlUsd':120.0,'pnlPercentage':24.0,'callout':{'calloutId':'move-call','calloutTimestamp':now_iso,'thesis':'clean meme','calledOutAtMcap':25000}}]})
+    with patch.object(s,'fetch_profile',return_value=closed_payload),patch.object(s.time,'sleep'):
+     s.source_cycle()
+    with s.conn() as c:
+     m=dict(c.execute("SELECT * FROM signal_movements WHERE signal_id='move-call'").fetchone())
+     ticks=c.execute("SELECT count(*) FROM signal_ticks WHERE signal_id='move-call'").fetchone()[0]
+    self.assertEqual(ticks,3)
+    self.assertAlmostEqual(m['entry_price'],0.0010)
+    self.assertAlmostEqual(m['peak_price'],0.0014)
+    self.assertAlmostEqual(m['peak_pct'],40.0)
+    self.assertAlmostEqual(m['low_price'],0.0008)
+    self.assertAlmostEqual(m['low_pct'],-20.0)
+    self.assertEqual(m['caller_exited'],1)
+    self.assertEqual(m['caller_exit_at'],'2026-12-01T22:00:00Z')
+    self.assertAlmostEqual(m['caller_exit_price'],0.0008)
+    self.assertAlmostEqual(m['caller_pnl_pct'],24.0)
+  finally:s.DB,s.CONFIG=old_db,old_config
 
 if __name__=='__main__':unittest.main()
