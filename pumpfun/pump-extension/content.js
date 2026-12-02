@@ -4,7 +4,7 @@ if(!globalThis.sinclairPumpConnector){
  const ACCOUNT='Sinclair6969',WALLET='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
  const normalized=t=>t.replace(/\s+/g,' ').trim();
  const message=async m=>{const r=await chrome.runtime.sendMessage(m);if(r?.error)throw Error(r.error);return r;};
- const visible=e=>!!(e?.getClientRects().length);
+ const visible=e=>!!(e?.getClientRects?.().length);
  const buttons=(root,label)=>[...root.querySelectorAll('button,[role="menuitem"]')].filter(e=>visible(e)&&(typeof label==='string'?normalized(e.textContent)===label:label.test(normalized(e.textContent))));
  const wait=async fn=>{for(let n=0;n<80;n++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,250));}throw Error('PUMP_UI_TIMEOUT');};
  const topbarAvatar=()=>[...document.querySelectorAll('header button img,nav button img')].some(i=>visible(i)&&i.alt===ACCOUNT)&&!buttons(document,/^(Sign|Log) in$/i).length;
@@ -53,12 +53,21 @@ if(!globalThis.sinclairPumpConnector){
   if(location.pathname!==coin){location.assign('https://pump.fun'+coin);return;}
   await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
   if((await checkedIdentity(true)).account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
-  const create=await wait(()=>buttons(document,'Create')[0]);create.click();
-  const call=await wait(()=>buttons(document,'Callout')[0]);call.click();
-  const dialog=await wait(()=>[...document.querySelectorAll('[role="dialog"]')].find(d=>visible(d)&&d.textContent.includes('Add your callout')));
+  const trigger=await wait(()=>{
+   const direct=document.querySelector('[data-testid="create-callout-upsell-trigger"]');
+   if(visible(direct))return {direct};
+   const nav=buttons(document,'Create')[0]||buttons(document,'+')[0]||document.querySelector('header button[aria-label*="Create" i],nav button[aria-label*="Create" i]');
+   return visible(nav)?{nav}:null;
+  });
+  if(trigger.direct){trigger.direct.click();}
+  else{
+   trigger.nav.click();
+   const call=await wait(()=>buttons(document,'Callout')[0]);call.click();
+  }
+  const dialog=await wait(()=>[...document.querySelectorAll('[role="dialog"]')].find(d=>visible(d)&&(d.textContent.includes('Add your callout')||d.querySelector('textarea'))));
   // Pump displays the $1 notice even for eligible holders. Fill first and
   // use the actual submit-button state; notice text is not a rejection.
-  const field=dialog.querySelector('textarea[aria-label="Create a callout and alert your followers"],textarea[placeholder="Create a callout and alert your followers"]');
+  const field=dialog.querySelector('textarea[aria-label="Create a callout and alert your followers"],textarea[placeholder="Create a callout and alert your followers"],textarea');
   if(!field)throw Error('CALL_FIELD_NOT_FOUND');
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,task.draft);
   field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
@@ -80,7 +89,7 @@ if(!globalThis.sinclairPumpConnector){
     }
    }catch{}
   }
-  const submit=await wait(()=>buttons(dialog,/^Call \$/).find(b=>!b.disabled));
+  const submit=await wait(()=>buttons(dialog,/^Call\b/).find(b=>!b.disabled));
   await message({type:'submitting',signal_id:task.signal_id});
   await message({type:'phase',signal_id:task.signal_id,phase:'submitting'});
   submit.click();
