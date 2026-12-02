@@ -53,10 +53,11 @@ if(!globalThis.sinclairPumpConnector){
   if(location.pathname!==coin){location.assign('https://pump.fun'+coin);return;}
   await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
   if((await checkedIdentity(true)).account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
+  const qv=s=>{const e=document.querySelector(s);return visible(e)?e:null;};
   const trigger=await wait(()=>{
-   const direct=document.querySelector('[data-testid="create-callout-upsell-trigger"]');
-   if(visible(direct))return {direct};
-   const nav=buttons(document,'Create')[0]||buttons(document,'+')[0]||document.querySelector('header button[aria-label*="Create" i],nav button[aria-label*="Create" i]');
+   const direct=qv('[data-testid="create-callout-upsell-trigger"]');
+   if(direct)return {direct};
+   const nav=qv('[data-testid="topbar-create-button-compact"]')||qv('[data-testid="topbar-create-button"]')||buttons(document,'Create')[0]||buttons(document,'+')[0]||qv('header button[aria-label*="Create" i],nav button[aria-label*="Create" i]');
    return visible(nav)?{nav}:null;
   });
   if(trigger.direct){trigger.direct.click();}
