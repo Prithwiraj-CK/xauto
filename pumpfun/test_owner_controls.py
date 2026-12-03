@@ -1,4 +1,4 @@
-import json,tempfile,unittest,subprocess
+import json,tempfile,unittest,subprocess,threading,time
 from pathlib import Path
 from unittest.mock import patch
 import owner_controls as oc
@@ -53,6 +53,46 @@ class OwnerControls(unittest.TestCase):
                 self.assertEqual(c.extension_action('tick',{'identity':{'account':'Sinclair6969','wallet':oc.WALLET}}),{'task':None})
             self.assertFalse(c.blocked)
             self.assertEqual(c.jobs,{})
+
+    def test_slow_provider_status_does_not_stall_state_or_heartbeat(self):
+        with tempfile.TemporaryDirectory() as folder,patch.object(oc,'DIR',Path(folder)):
+            c=self.fixture(folder);entered=threading.Event();release=threading.Event()
+            def slow(*args,**kwargs):
+                entered.set();release.wait(2);return {'wallet_verified':True}
+            with patch.object(c,'command',side_effect=slow):
+                start=time.monotonic();state=c.state()
+                self.assertLess(time.monotonic()-start,0.2)
+                self.assertTrue(entered.wait(1))
+                start=time.monotonic()
+                c.extension_action('tick',{'identity':{'account':'Sinclair6969','wallet':oc.WALLET}})
+                self.assertLess(time.monotonic()-start,0.2)
+                release.set()
+                with c.meta_lock:pass
+
+    def test_claim_enrichment_does_not_lock_state_or_duplicate_claim(self):
+        with tempfile.TemporaryDirectory() as folder,patch.object(oc,'DIR',Path(folder)):
+            c=self.fixture(folder);c.meta_at=time.time()
+            entered=threading.Event();release=threading.Event()
+            def slow(*args,**kwargs):
+                entered.set();release.wait(2);return {'task':None}
+            identity={'identity':{'account':'Sinclair6969','wallet':oc.WALLET}}
+            with patch.object(c,'private',return_value={'live_authorized':True}),patch.object(c,'command',side_effect=slow) as command:
+                worker=threading.Thread(target=c.extension_action,args=('tick',identity));worker.start()
+                try:
+                    self.assertTrue(entered.wait(1));start=time.monotonic()
+                    self.assertTrue(c.state()['extension_connected'])
+                    self.assertEqual(c.extension_action('tick',identity),{'task':None})
+                    self.assertLess(time.monotonic()-start,0.2);self.assertEqual(command.call_count,1)
+                finally:release.set();worker.join()
+
+    def test_uncertain_claim_immediately_clears_entry_heartbeat(self):
+        with tempfile.TemporaryDirectory() as folder,patch.object(oc,'DIR',Path(folder)):
+            c=self.fixture(folder)
+            with patch.object(c,'private',return_value={'live_authorized':True}),patch.object(c,'command',side_effect=TimeoutError):
+                with self.assertRaises(TimeoutError):
+                    c.extension_action('tick',{'identity':{'account':'Sinclair6969','wallet':oc.WALLET}})
+            self.assertTrue(c.blocked);self.assertFalse(c.connected);self.assertFalse(c.claim_pending)
+            self.assertFalse(json.loads((Path(folder)/'pump-publisher-readiness.json').read_text())['ready'])
 
 class PendingStart(unittest.TestCase):
     body={'confirmation':'START','accept_application_limits':True}

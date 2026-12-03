@@ -73,6 +73,8 @@ test('new Pump layout requires wallet ownership controls or the signed-in Accoun
  assert.equal(read({ownWallet:true}).account,null);
  assert.equal(read({edit:true}).account,null);
  assert.equal(read({menuHref:'/profile/Sinclair6969'}).account,'Sinclair6969');
+ assert.equal(read({menuHref:'/profile/Sinclair6969',menuName:'Sinclair69696RP9…noHL'}).account,'Sinclair6969');
+ assert.equal(read({menuHref:'/profile/somebodyelse',menuName:'Sinclair69696RP9…noHL'}).account,null);
  assert.equal(read({menuHref:'/profile/somebodyelse'}).account,null);
  assert.equal(read({menuHref:'/profile/Sinclair6969',menuName:'@somebodyelse'}).account,null);
 });

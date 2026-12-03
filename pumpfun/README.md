@@ -220,3 +220,34 @@ The unchanged legacy scroll cutoff test reproduced a fractional-microsecond
 rounding failure with a frozen clock at 1795944851.0000007. Its boundary fixture
 now uses an exact whole second. X/scroll/MEGA remain disabled; no production
 scroll behavior was changed.
+
+
+### Publisher reliability, 3 December 2026
+
+Connector 0.1.7 accepts Pump's current signed-in account menu (account name plus
+short wallet, without `@`) while still requiring the exact own-profile link.
+The owner page reports the installed connector version. Reload the prepared
+extension and reconnect the Pump tab after updating extension files.
+
+Remote account checks and copy enrichment no longer hold the connection lock.
+Enrichment also runs outside the execution database write transaction; the
+publisher rechecks the confirmed, open position and competing claims afterwards.
+A failed or ambiguous claim clears readiness immediately. Existing uncertain
+posts are still reviewed rather than retried blindly.
+
+Copywriting uses one bounded model attempt, parallel coin lookups, and a
+coin-focused factual fallback. Historical source market caps are kept separate
+from current quotes. The fallback does not invent rising volume or attention.
+The writer cannot veto an otherwise positive signal. The existing explicit
+negative-call screen remains in detection and execution.
+
+The worker records distinct entry refusal reasons as `execution_audit` events
+named `entry_skipped`, including publisher unavailability. These events do not
+reserve money or change the entry/exit rules. Older omissions cannot be assigned
+a historical reason when no audit record existed.
+
+Restarting owner controls can stop its supervised live worker. Check actual
+wallet holdings first; after a restart, only the owner may click Start again.
+Never activate the worker from a deployment script. Validate a new publication
+through its own Pump callout URL, rather than treating a source alert or passing
+fixture as evidence of live publication.

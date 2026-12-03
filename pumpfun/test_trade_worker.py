@@ -33,6 +33,20 @@ class Pipeline(unittest.TestCase):
             'pre_token_balances':self.balances(500),'post_token_balances':self.balances(1500),'network_fee_lamports':5000}
         self.coordinator.reconcile(self.now+1)
 
+    def test_refusal_audit_distinguishes_connection_gate_from_negative_call_and_deduplicates(self):
+        for _ in range(2):
+            result=self.coordinator.consider_entry(self.signal,self.now,self.auth,publisher_ok=False)
+            self.assertEqual(result['reason'],'PUBLISHER_UNAVAILABLE')
+        self.assertEqual(self.calls,[])
+        with self.coordinator.budget.connect() as c:
+            rows=c.execute("SELECT detail FROM execution_audit WHERE event='entry_skipped'").fetchall()
+            self.assertEqual(len(rows),1)
+            self.assertEqual(json.loads(rows[0]['detail'])['reason'],'PUBLISHER_UNAVAILABLE')
+        self.assertEqual(self.coordinator.budget.day_usage(self.now)['gross_reserved_cents'],0)
+        self.signal['thesis']='Don’t buy'
+        result=self.coordinator.consider_entry(self.signal,self.now,self.auth,publisher_ok=True)
+        self.assertEqual(result['reason'],'NEGATIVE_SOURCE_CALL');self.assertEqual(self.calls,[])
+
     def test_submission_does_not_invent_a_fill_or_publication(self):
         self.coordinator.entry(self.signal,self.now,self.auth)
         with self.coordinator.budget.connect() as c:

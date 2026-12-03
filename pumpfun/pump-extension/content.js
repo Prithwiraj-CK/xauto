@@ -13,7 +13,7 @@ if(!globalThis.sinclairPumpConnector){
   const ownWallet=location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture");
   const ownerControls=ownWallet&&buttons(document,'Edit profile').length===1;
   const menus=[document.querySelector('[role="dialog"][aria-label="Account"]'),...document.querySelectorAll('[role="dialog"],[role="menu"],[data-radix-popper-content-wrapper]')].filter(Boolean);
-  const menuProfile=menus.flatMap(m=>[...(m.querySelectorAll?.('a[href]')||[])]).find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&normalized(a.textContent).includes('@'+ACCOUNT));
+  const menuProfile=menus.flatMap(m=>[...(m.querySelectorAll?.('a[href]')||[])]).find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&new RegExp('^@?'+ACCOUNT+'(?:$|\\s|6RP9[.…])').test(normalized(a.textContent)));
   return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT||ownerControls||menuProfile||topbarAvatar()?ACCOUNT:null,
    wallet:ownWallet?WALLET:null};
  };

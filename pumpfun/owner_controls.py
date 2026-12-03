@@ -31,7 +31,7 @@ class Controls:
         self.root=Path(root).resolve();self.lock=threading.RLock();self.jobs={}
         self.token=secrets.token_urlsafe(32);self.active=None;self.connected=False;self.last_tick=0;self.pending_start=False
         self.wallet_verified=False;self.blocked=False;self.notice='Trading is off. Start waits up to 90 seconds for a verified Pump connection. Keep your connected Pump tab open.'
-        self.node=shutil.which('node');self.meta={};self.meta_at=0
+        self.node=shutil.which('node');self.meta={};self.meta_at=0;self.meta_lock=threading.Lock();self.claim_pending=False;self.connector_version=None
         spec=json.loads((self.root/'pump-extension/connection.json').read_text())
         self.extension_id=spec['extension_id'];self.extension_origin=spec['origin']
         try:self.blocked=self.command('extension-queue.mjs',[str(self.root)],{'action':'status'}).get('needs_review',True)
@@ -49,15 +49,22 @@ class Controls:
         if result.returncode or value.get('error'):raise ValueError('LOCAL_ACTION_REJECTED')
         return value
     def metadata(self):
-        if time.time()-self.meta_at>15:
-            try:self.meta=self.command('owner-setup.mjs',['--status','--root',str(self.root)])
-            except Exception:self.meta={'wallet_verified':False}
-            self.meta_at=time.time()
-        return self.meta
+        # Provider status may take 30 seconds. Never hold the connection lock or
+        # stall the browser's heartbeat while waiting for a remote provider.
+        if time.time()-self.meta_at>15 and self.meta_lock.acquire(blocking=False):
+            def refresh():
+                try:
+                    try:value=self.command('owner-setup.mjs',['--status','--root',str(self.root)])
+                    except Exception:value={'wallet_verified':False}
+                    self.meta=value;self.meta_at=time.time()
+                finally:self.meta_lock.release()
+            threading.Thread(target=refresh,daemon=True).start()
+        return self.meta if time.time()-self.meta_at<=45 else {}
     def write_heartbeat(self,ready):
         value={'version':1,'account':'Sinclair6969','wallet':WALLET,'root':str(self.root),
                'mode':'publisher_running','ready':bool(ready),'checked_at':time.time(),
                'pid':os.getpid(),'transport':'owner-approved Pump-only extension',
+               'connector_version':self.connector_version,
                'scope':'DOM identity and connection; not a verified publication or trade'}
         path=DIR/'pump-publisher-readiness.json';temp=path.with_suffix('.extension-next')
         temp.write_text(json.dumps(value));temp.chmod(0o600);temp.replace(path)
@@ -71,7 +78,7 @@ class Controls:
                     'signer_configured':meta.get('additional_signers',0)==1 and bool(self.private('privy-delegation-receipt.json')),
                     'live_authorized':authorization.get('live_authorized',False),
                     'jobs':{**{name:('running' if p.poll() is None else 'completed' if p.returncode==0 else 'failed') for name,p in self.jobs.items()},**({'start':'waiting_for_connection'} if self.pending_start else {})},
-                    'publication_blocked':self.blocked,
+                    'publication_blocked':self.blocked,'connector_version':self.connector_version,
                     'notice':self.notice,'extension_id':self.extension_id}
     def owner_action(self,action,body):
         if not confirmed_action(action,body):raise ValueError('EXPLICIT_OWNER_CONFIRMATION_REQUIRED')
@@ -125,31 +132,46 @@ class Controls:
             if self.pending_start is request:
                 self.pending_start=False;self.notice='No fresh Pump connection within 90 seconds. Trading remains off. Reconnect the extension, then click Start again.'
 
-    def extension_action(self,action,body):
+    def extension_tick(self,body):
         with self.lock:
-            if action=='tick':
-                identity=body.get('identity',{})
-                if identity.get('account')!='Sinclair6969':
-                    self.connected=False;self.write_heartbeat(False);return {'require_profile':True}
-                if identity.get('wallet')==WALLET:self.wallet_verified=True
-                if not self.wallet_verified:return {'require_profile':True}
+            version=body.get('connector_version')
+            if isinstance(version,str) and len(version)<=20 and all(c in '0123456789.' for c in version):self.connector_version=version
+            identity=body.get('identity',{})
+            if identity.get('account')!='Sinclair6969':
+                self.connected=False;self.write_heartbeat(False);return {'require_profile':True}
+            if identity.get('wallet')==WALLET:self.wallet_verified=True
+            if not self.wallet_verified:return {'require_profile':True}
+            if self.blocked:
+                # A verified receipt recovery resolves the queue, not a
+                # permanent in-memory pause. Never clear unresolved work.
+                try:self.blocked=self.command('extension-queue.mjs',[str(self.root)],{'action':'status'}).get('needs_review',True)
+                except Exception:self.blocked=True
                 if self.blocked:
-                    # A verified receipt recovery resolves the queue, not a
-                    # permanent in-memory pause. Never clear unresolved work.
-                    try:self.blocked=self.command('extension-queue.mjs',[str(self.root)],{'action':'status'}).get('needs_review',True)
-                    except Exception:self.blocked=True
-                    if self.blocked:
-                        self.connected=False;self.write_heartbeat(False);return {'needs_review':True}
-                    self.notice='Publication review resolved. Pump connection verified.'
-                self.connected=True;self.last_tick=time.time();self.write_heartbeat(True)
-                if self.active:return {'task':None}
-                # Claiming cannot occur until the OWNER has enabled money mode.
-                if self.private('privy-live-authorization.json').get('live_authorized') is not True:return {'task':None}
-                r=self.command('extension-queue.mjs',[str(self.root)],{'action':'claim'})
+                    self.connected=False;self.write_heartbeat(False);return {'needs_review':True}
+                self.notice='Publication review resolved. Pump connection verified.'
+            self.connected=True;self.last_tick=time.time();self.write_heartbeat(True)
+            if self.active or self.claim_pending:return {'task':None}
+            # Claiming cannot occur until the OWNER has enabled money mode.
+            if self.private('privy-live-authorization.json').get('live_authorized') is not True:return {'task':None}
+            self.claim_pending=True
+        try:
+            r=self.command('extension-queue.mjs',[str(self.root)],{'action':'claim'})
+            with self.lock:
                 if r.get('needs_review'):
                     self.blocked=True;self.connected=False;self.write_heartbeat(False);self.notice='A previous publication needs review. New entries paused.'
                 if r.get('task'):self.active=r['task']['signal_id']
                 return r
+        except Exception:
+            with self.lock:
+                self.blocked=True;self.connected=False;self.write_heartbeat(False)
+                self.notice='Publisher claim did not complete. Queue inspection is required before new entries.'
+            raise
+        finally:
+            with self.lock:self.claim_pending=False
+
+    def extension_action(self,action,body):
+        if action=='tick':return self.extension_tick(body)
+        with self.lock:
             if body.get('signal_id')!=self.active:raise ValueError('PUBLICATION_TASK_MISMATCH')
             r=self.command('extension-queue.mjs',[str(self.root)],{**body,'action':action})
             if action in ('receipt','failed'):
@@ -167,7 +189,7 @@ body{font:17px/1.5 system-ui;background:#111b17;color:#eef5ef;max-width:840px;ma
 <label><input id="money" type="checkbox"> I want real-money trading: $2 entries, $30/15 buys per IST day, +10% price target. No stop/time exit. Fees are additional.</label>
 <button id="start" disabled>Start real-money trading</button><button id="stop" disabled>Stop trading worker</button><p>Stopping does not sell open positions.</p><p id="notice"></p>
 <script nonce="__NONCE__">const csrf='__NONCE__';let state={};
-async function refresh(){const r=await fetch('/api/state');state=await r.json();document.querySelector('#state').textContent=['Wallet: '+(state.wallet_verified?'verified':'not verified'),'Pump tab: '+(state.extension_connected?'connected':'not connected'),'Signing permission: '+(state.signer_configured?'configured':'not granted'),'Trading: '+(state.live_authorized?'ACTIVE':'OFF'),state.notice].join('\n');buttons();}
+async function refresh(){const r=await fetch('/api/state');state=await r.json();document.querySelector('#state').textContent=['Wallet: '+(state.wallet_verified?'verified':'not verified'),'Pump tab: '+(state.extension_connected?'connected':'not connected'),'Connector: '+(state.connector_version||'version not reported; reload the prepared extension'),'Signing permission: '+(state.signer_configured?'configured':'not granted'),'Trading: '+(state.live_authorized?'ACTIVE':'OFF'),state.notice].join('\n');buttons();}
 function buttons(){const connected=state.extension_connected&&state.wallet_verified;const busy=Object.values(state.jobs||{}).some(v=>v==='running'||v==='waiting_for_connection');document.querySelector('#grant').disabled=!connected||!state.owner_assigned||!state.policy_format_accepted||!document.querySelector('#accept').checked||busy;document.querySelector('#start').disabled=!state.wallet_verified||state.publication_blocked||!state.signer_configured||!document.querySelector('#accept').checked||!document.querySelector('#money').checked||busy||state.live_authorized;document.querySelector('#stop').disabled=!['running','waiting_for_connection'].includes(state.jobs?.start);}
 for(const id of ['accept','money'])document.querySelector('#'+id).onchange=buttons;
 for(const action of ['grant','start','stop'])document.querySelector('#'+action).onclick=async()=>{const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Setup-CSRF':csrf},body:JSON.stringify({confirmation:action==='grant'?'GRANT':action==='start'?'START':'STOP',accept_application_limits:document.querySelector('#accept').checked})});document.querySelector('#notice').textContent=r.ok?'Request sent. Checking actual state…':'Request rejected. Check connection and approvals.';await refresh();};

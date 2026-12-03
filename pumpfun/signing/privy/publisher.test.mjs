@@ -134,3 +134,36 @@ test('private tracking is stripped before publication; anonymous receipt needs c
  assert.throws(()=>receiptUrl(otherCard,t),/UNVERIFIED_PUBLICATION_RECEIPT/);
  assert.throws(()=>receiptUrl({...evidence,text:publicDraft.split('\n')[0]},t),/UNVERIFIED_PUBLICATION_CONTENT/);
 });
+
+test('copy enrichment permits a concurrent fill write and rechecks position before claiming',()=>{
+ const {q,cleanup}=fixture();try{
+  const concurrent=new DatabaseSync(q.db.location());
+  concurrent.exec('PRAGMA busy_timeout=50');
+  try{
+   const task=q.claim(10,()=>{
+    concurrent.prepare("UPDATE live_positions SET state='closed'").run();
+    return {callout:'This coin is a speculative meme position.'};
+   });
+   assert.equal(task,undefined);
+   assert.equal(q.db.prepare('SELECT count(*) n FROM pump_publisher_attempts').get().n,0);
+  }finally{concurrent.close();}
+ }finally{cleanup();}
+});
+test('sanitized extension step survives failure reporting without accepting arbitrary messages',()=>{
+ const {q,cleanup}=fixture();try{
+  q.claim();q.fail(id,'EXTENSION_PUBLISHING_FAILED:dialog:PUMP_UI_TIMEOUT');
+  assert.equal(q.db.prepare('SELECT error FROM pump_publisher_attempts').get().error,'EXTENSION_PUBLISHING_FAILED:dialog:PUMP_UI_TIMEOUT');
+  q.fail(id,'https://secret.example/token');
+  assert.equal(q.db.prepare('SELECT error FROM pump_publisher_attempts').get().error,'PUBLISHER_UI_FAILURE');
+ }finally{cleanup();}
+});
+
+test('a competing claim during enrichment has exactly one winner',()=>{
+ const {q,cleanup}=fixture();const competitor=new PublicationQueue(q.db.location());
+ try{
+  let winner;
+  const loser=q.claim(10,()=>{winner=competitor.claim(11);return {callout:'Speculative position in this meme coin.'};});
+  assert.equal(winner.signal_id,id);assert.equal(loser,undefined);
+  assert.equal(q.db.prepare('SELECT count(*) n FROM pump_publisher_attempts').get().n,1);
+ }finally{competitor.close();cleanup();}
+});

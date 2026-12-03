@@ -7,7 +7,7 @@ const INTERNAL_MARKER='\n\n[Internal provenance — never publish]\n';
 const PRIVATE_LEAK=/Following |\btake \(quoted\)|Source:|highlight_callout=|pump\.fun\/(profile|callouts)\//i;
 export function anonymousCopy(task){
  const draft=task.draft.includes(INTERNAL_MARKER)?task.draft.split(INTERNAL_MARKER)[0].trim():
-  'taking a shot here while early volume is picking up.';
+  'Small speculative position. Our trade is recorded in the position card.';
  if(PRIVATE_LEAK.test(draft))throw Error('PRIVATE_PROVENANCE_IN_PUBLIC_COPY');
  return draft;
 }
@@ -48,35 +48,32 @@ export class PublicationQueue{
   this.db.exec(`CREATE TABLE IF NOT EXISTS pump_publisher_attempts(signal_id TEXT PRIMARY KEY,state TEXT NOT NULL,started_at REAL NOT NULL,updated_at REAL NOT NULL,url TEXT,error TEXT)`);
  }
  claim(now=Date.now()/1000,rewriter=null){
+  // Network enrichment must not block the trade worker's database writes.
+  const select=`SELECT t.*,p.entry_signature FROM pump_publication_tasks t JOIN live_positions p ON p.signal_id=t.signal_id
+    WHERE t.state='awaiting_publisher' AND p.state='open' AND p.entry_signature IS NOT NULL
+    AND NOT EXISTS(SELECT 1 FROM pump_publisher_attempts a WHERE a.signal_id=t.signal_id)`;
+  const row=this.db.prepare(select+' ORDER BY t.created_at LIMIT 1').get();
+  if(!row)return;
+  validTask(row);row.draft=anonymousCopy(row);
+  if(typeof rewriter==='function'){
+   try{
+    const enriched=rewriter(row);
+    if(enriched&&typeof enriched.callout==='string'&&enriched.callout.trim()){
+     const candidate=enriched.callout.trim();validTask({...row,draft:candidate},{allowPublicCopy:true});row.draft=candidate;
+    }
+    if(enriched&&typeof enriched.proof_image_url==='string'&&/^https:\/\/pbs\.twimg\.com\/media\//.test(enriched.proof_image_url))row.proof_image_url=enriched.proof_image_url;
+   }catch{}
+  }
+  validTask(row,{allowPublicCopy:true});
   this.db.exec('BEGIN IMMEDIATE');
   try{
-   // A pending post is eligible only while its confirmed position is still open.
-   // A prior attempt is never claimed again, including after a lost UI response.
-   const row=this.db.prepare(`SELECT t.*,p.entry_signature FROM pump_publication_tasks t JOIN live_positions p ON p.signal_id=t.signal_id
-    WHERE t.state='awaiting_publisher' AND p.state='open' AND p.entry_signature IS NOT NULL
-    AND NOT EXISTS(SELECT 1 FROM pump_publisher_attempts a WHERE a.signal_id=t.signal_id)
-    ORDER BY t.created_at LIMIT 1`).get();
-   if(row){
-    validTask(row); // Check the private audit envelope before removing it.
-    row.draft=anonymousCopy(row);
-    if(typeof rewriter==='function'){
-     try{
-      const enriched=rewriter(row);
-      if(enriched&&typeof enriched.callout==='string'&&enriched.callout.trim()){
-       const candidate=enriched.callout.trim();
-       validTask({...row,draft:candidate},{allowPublicCopy:true});
-       row.draft=candidate;
-      }
-      if(enriched&&typeof enriched.proof_image_url==='string'&&/^https:\/\/pbs\.twimg\.com\/media\//.test(enriched.proof_image_url)){
-       row.proof_image_url=enriched.proof_image_url;
-      }
-     }catch{}
-    }
-    validTask(row,{allowPublicCopy:true});
-    this.db.prepare('UPDATE pump_publication_tasks SET draft=? WHERE signal_id=?').run(row.draft,row.signal_id);
-    this.db.prepare('INSERT INTO pump_publisher_attempts VALUES (?,?,?,?,NULL,NULL)').run(row.signal_id,'preparing',now,now);
-    this.db.prepare("UPDATE pump_publication_tasks SET state='preparing' WHERE signal_id=?").run(row.signal_id);
+   // Recheck after network I/O. A competing claim or a sell wins atomically.
+   if(!this.db.prepare(select+' AND t.signal_id=?').get(row.signal_id)){
+    this.db.exec('COMMIT');return;
    }
+   this.db.prepare('UPDATE pump_publication_tasks SET draft=? WHERE signal_id=?').run(row.draft,row.signal_id);
+   this.db.prepare('INSERT INTO pump_publisher_attempts VALUES (?,?,?,?,NULL,NULL)').run(row.signal_id,'preparing',now,now);
+   this.db.prepare("UPDATE pump_publication_tasks SET state='preparing' WHERE signal_id=?").run(row.signal_id);
    this.db.exec('COMMIT');return row;
   }catch(e){this.db.exec('ROLLBACK');throw e;}
  }
@@ -115,7 +112,7 @@ export class PublicationQueue{
  fail(id,error){
   const prior=this.db.prepare('SELECT state FROM pump_publisher_attempts WHERE signal_id=?').get(id);
   const state=prior?.state==='submitting'?'uncertain':'blocked';
-  const safe=/^[A-Z_]+$/.test(error)?error:'PUBLISHER_UI_FAILURE';
+  const safe=/^[A-Za-z_]+(?::[A-Za-z_]+){0,2}$/.test(error)&&error.length<=160?error:'PUBLISHER_UI_FAILURE';
   this.db.prepare('UPDATE pump_publisher_attempts SET state=?,error=?,updated_at=? WHERE signal_id=?').run(state,safe,Date.now()/1000,id);
   this.db.prepare('UPDATE pump_publication_tasks SET state=? WHERE signal_id=?').run(state,id);
  }

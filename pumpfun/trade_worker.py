@@ -72,6 +72,25 @@ class Coordinator:
               state TEXT,created_at REAL,published_url TEXT);
             ''')
 
+    def consider_entry(self, signal, now, authorization, reports_ready=True, publisher_ok=None):
+        """Keep the existing entry gates, but retain each distinct refusal reason."""
+        try:
+            armed = datetime.fromisoformat(authorization['armed_at'].replace('Z','+00:00')).timestamp()
+            eligible(signal, now, armed)
+            if not reports_ready:raise Refused('PUBLICATION_REPORTING_UNAVAILABLE')
+            if not (publisher_ready() if publisher_ok is None else publisher_ok):
+                raise Refused('PUBLISHER_UNAVAILABLE')
+            return self.entry(signal, now, authorization)
+        except Refused as error:
+            reason=str(error)
+            if not reason or any(c not in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ_' for c in reason):reason='ENTRY_REFUSED'
+            detail=json.dumps({'reason':reason})
+            with self.budget.connect() as c:
+                c.execute("INSERT INTO execution_audit(signal_id,at,event,detail) SELECT ?,?,'entry_skipped',? "
+                          "WHERE NOT EXISTS(SELECT 1 FROM execution_audit WHERE signal_id=? AND event='entry_skipped' AND detail=?)",
+                          (signal['id'],now,detail,signal['id'],detail))
+            return {'phase':'skipped','reason':reason}
+
     def entry(self, signal, now, authorization):
         draft = signal.get('draft', '')
         if ('Source: https://pump.fun/profile/' not in draft or
@@ -255,11 +274,8 @@ def main():
         with sqlite3.connect('file:'+str(ROOT/'data/ledger.sqlite3')+'?mode=ro',uri=True) as c:
             c.row_factory=sqlite3.Row;signals=[dict(r) for r in c.execute("SELECT * FROM signals WHERE status='ready' ORDER BY created_at")]
         # Exits above continue even when the social publisher disconnects.
-        if reports_ready and publisher_ready():
-            for signal in signals:
-                if not publisher_ready():break
-                try:coordinator.entry(signal,time.time(),authorization)
-                except Refused:continue
+        for signal in signals:
+            coordinator.consider_entry(signal,time.time(),authorization,reports_ready=reports_ready)
         notify.flush(coordinator.budget.connect)
         if args.once:return
         time.sleep(5)

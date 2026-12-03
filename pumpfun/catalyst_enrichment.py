@@ -4,6 +4,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 DEFAULT_TIMEOUT = 4
 USER_AGENT = 'SinclairCallDesk/1.0'
@@ -225,8 +226,10 @@ def fetch_x_post(url, opener=None, timeout=DEFAULT_TIMEOUT):
 def enrich_signal(mint, row=None, opener=None, timeout=DEFAULT_TIMEOUT):
     row = row or {}
     coin = row.get('coin') or {}
-    pump = fetch_pump_coin(mint, opener=opener, timeout=timeout)
-    dex = fetch_dexscreener(mint, opener=opener, timeout=timeout)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pump_future = pool.submit(fetch_pump_coin, mint, opener=opener, timeout=timeout)
+        dex_future = pool.submit(fetch_dexscreener, mint, opener=opener, timeout=timeout)
+        pump, dex = pump_future.result(), dex_future.result()
 
     twitter_candidates = [
         coin.get('twitter'),
@@ -250,7 +253,7 @@ def enrich_signal(mint, row=None, opener=None, timeout=DEFAULT_TIMEOUT):
         'coin_name': coin.get('name') or pump.get('name') or dex.get('name'),
         'symbol': coin.get('symbol') or pump.get('symbol') or dex.get('symbol'),
         'description': coin.get('description') or pump.get('description'),
-        'market_cap_usd': row.get('calledOutAtMcap') or pump.get('usd_market_cap') or coin.get('usd_market_cap') or dex.get('market_cap_usd'),
+        'market_cap_usd': dex.get('market_cap_usd') or pump.get('usd_market_cap') or coin.get('usd_market_cap'),
         'liquidity_usd': dex.get('liquidity_usd') or coin.get('liquidity') or row.get('liquidity'),
         'volume_h24_usd': dex.get('volume_h24_usd'),
         'websites': websites[:3],

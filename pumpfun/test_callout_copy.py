@@ -157,11 +157,33 @@ class CalloutCopy(unittest.TestCase):
             audit = cc.source_draft({'name': caller, 'profile': 'https://pump.fun/profile/caller'}, row, use_llm=False)
             text = cc.public_draft(audit)
             self.assertIn(ticker, text)
-            self.assertIn(mcap, text)
+            self.assertNotIn(mcap, text)
             for forbidden in [caller, 'Following', 'Chart:', 'CA:', 'solscan.io', 'socialimages.pump.fun', 'Banf', 'i ran', 'on watch', 'Angle to verify']:
                 self.assertNotIn(forbidden, text)
             self.assertIn('Source: https://pump.fun/profile/caller', audit)
             self.assertIn(f"Call: https://pump.fun/coin/{row['mint']}?highlight_callout={row['calloutId']}", audit)
+
+    def test_source_quote_is_not_current_and_positive_copy_cannot_be_vetoed_by_writer(self):
+        source = {'name': 'jackduvalcalls', 'profile': 'https://pump.fun/profile/private'}
+        row = {'mint': 'mint', 'coin': {'symbol': 'PRUNCE'}, 'calledOutAtMcap': 13000,
+               'thesis': 'Matthew Prince parody meme'}
+        self.assertIsNone(cc._build_inputs(source, row)['current_market_cap_usd'])
+        result = cc.generate_callout_result(source, row, runner=lambda _: '{"action":"skip_negative"}')
+        self.assertEqual(result['action'], 'publish')
+        self.assertIn('Matthew Prince parody', result['callout'])
+        self.assertNotIn('13000', result['callout'])
+        self.assertNotIn('volume', result['callout'])
+        self.assertNotIn('jackduvalcalls', result['callout'])
+        row['thesis'] = 'Don’t buy'
+        self.assertEqual(cc.generate_callout_result(source, row)['action'], 'skip_negative')
+
+    def test_coge_fallback_keeps_actual_meme_angle_without_claiming_external_proof(self):
+        result = cc.generate_callout_result({'name': 'jackduvalcalls'}, {
+            'coin': {'symbol': 'COGE'}, 'thesis': 'a cat that is also a dog/shiba', 'calledOutAtMcap': 15000})
+        self.assertIn('cat/dog crossover', result['callout'])
+        self.assertNotIn('picking up', result['callout'])
+        self.assertNotIn('15k', result['callout'])
+
 
     def test_openai_and_gemini_http_runners_and_timeout_fallback(self):
         openai_resp = json.dumps({'choices': [{'message': {'content': json.dumps({
@@ -186,7 +208,8 @@ class CalloutCopy(unittest.TestCase):
             return None
         text = cc.public_draft(cc.source_draft({'name': 'cupsey', 'profile': 'https://pump.fun/profile/c'}, row, use_llm=True, runner=raise_timeout))
         self.assertIn('$PONS', text)
-        self.assertIn('$24k mc', text)
+        self.assertNotIn('$24k', text)
+        self.assertNotIn('volume', text)
 
 
 if __name__ == '__main__':

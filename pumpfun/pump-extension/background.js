@@ -16,7 +16,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   const {connectedTab}=await chrome.storage.local.get('connectedTab');
   if(sender.id!==chrome.runtime.id||sender.tab?.id!==connectedTab||!sender.tab?.url?.startsWith('https://pump.fun/'))throw Error('UNCONNECTED_TAB');
   if(message.type==='tick'){
-   const r=await api('/extension/tick',{identity:message.identity});
+   const r=await api('/extension/tick',{identity:message.identity,connector_version:chrome.runtime.getManifest().version});
    if(r.task)await chrome.storage.local.set({pendingTask:r.task});
    return {...r,pendingTask:(await chrome.storage.local.get('pendingTask')).pendingTask||null};
   }
