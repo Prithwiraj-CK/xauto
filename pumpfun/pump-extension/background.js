@@ -26,7 +26,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    if(r.url)await chrome.storage.local.remove('pendingTask');return r;
   }
   if(message.type==='failed'){
-   const r=await api('/extension/failed',{signal_id:message.signal_id});await chrome.storage.local.remove('pendingTask');return r;
+   const r=await api('/extension/failed',{signal_id:message.signal_id,error:message.error||null});await chrome.storage.local.remove('pendingTask');return r;
   }
   if(message.type==='phase'){
    const p=(await chrome.storage.local.get('pendingTask')).pendingTask;

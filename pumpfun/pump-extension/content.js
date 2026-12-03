@@ -5,7 +5,7 @@ if(!globalThis.sinclairPumpConnector){
  const normalized=t=>t.replace(/\s+/g,' ').trim();
  const message=async m=>{const r=await chrome.runtime.sendMessage(m);if(r?.error)throw Error(r.error);return r;};
  const visible=e=>!!(e?.getClientRects?.().length);
- const buttons=(root,label)=>[...root.querySelectorAll('button,[role="menuitem"]')].filter(e=>visible(e)&&(typeof label==='string'?normalized(e.textContent)===label:label.test(normalized(e.textContent))));
+ const buttons=(root,label)=>[...root.querySelectorAll('button,[role="menuitem"],[role="button"],a')].filter(e=>visible(e)&&(typeof label==='string'?normalized(e.textContent)===label:label.test(normalized(e.textContent))));
  const wait=async fn=>{for(let n=0;n<80;n++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,250));}throw Error('PUMP_UI_TIMEOUT');};
  const topbarAvatar=()=>[...document.querySelectorAll('header button img,nav button img')].some(i=>visible(i)&&i.alt===ACCOUNT)&&!buttons(document,/^(Sign|Log) in$/i).length;
  const identity=()=>{
@@ -51,8 +51,12 @@ if(!globalThis.sinclairPumpConnector){
    throw Error('PUBLICATION_RECEIPT_UNVERIFIED');
   }
   if(location.pathname!==coin){location.assign('https://pump.fun'+coin);return;}
+  let step='solscan';
+  try{
   await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
+  step='identity';
   if((await checkedIdentity(true)).account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
+  step='trigger';
   const qv=s=>{const e=document.querySelector(s);return visible(e)?e:null;};
   const trigger=await wait(()=>{
    const direct=qv('[data-testid="create-callout-upsell-trigger"]');
@@ -63,11 +67,14 @@ if(!globalThis.sinclairPumpConnector){
   if(trigger.direct){trigger.direct.click();}
   else{
    trigger.nav.click();
+   step='callout_menu';
    const call=await wait(()=>buttons(document,'Callout')[0]);call.click();
   }
+  step='dialog';
   const dialog=await wait(()=>[...document.querySelectorAll('[role="dialog"]')].find(d=>visible(d)&&(d.textContent.includes('Add your callout')||d.querySelector('textarea'))));
   // Pump displays the $1 notice even for eligible holders. Fill first and
   // use the actual submit-button state; notice text is not a rejection.
+  step='field';
   const field=dialog.querySelector('textarea[aria-label="Create a callout and alert your followers"],textarea[placeholder="Create a callout and alert your followers"],textarea');
   if(!field)throw Error('CALL_FIELD_NOT_FOUND');
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,task.draft);
@@ -90,13 +97,16 @@ if(!globalThis.sinclairPumpConnector){
     }
    }catch{}
   }
-  const submit=await wait(()=>buttons(dialog,/^Call\b/).find(b=>!b.disabled));
+  step='submit';
+  const submit=await wait(()=>buttons(dialog,/^(?:Call|Post|Publish|Submit)\b/i).find(b=>!b.disabled));
   await message({type:'submitting',signal_id:task.signal_id});
   await message({type:'phase',signal_id:task.signal_id,phase:'submitting'});
   submit.click();
+  step='dialog_close';
   await wait(()=>!dialog.isConnected||!visible(dialog));
   await message({type:'phase',signal_id:task.signal_id,phase:'verify'});
   location.assign('https://pump.fun/profile/'+ACCOUNT);
+  }catch(e){throw Error(step+':'+(e?.message||'ERR'));}
  }
  async function tick(){
   if(busy)return;busy=true;let task;
@@ -104,7 +114,7 @@ if(!globalThis.sinclairPumpConnector){
    const r=await message({type:'tick',identity:await checkedIdentity()});task=r.pendingTask;
    if(r.require_profile&&!task&&location.pathname!=='/profile/'+ACCOUNT)location.assign('https://pump.fun/profile/'+ACCOUNT);
    if(task)await work(task);
-  }catch{if(task)try{await message({type:'failed',signal_id:task.signal_id});}catch{}}
+  }catch(err){if(task)try{await message({type:'failed',signal_id:task.signal_id,error:String(err?.message||'').slice(0,120)});}catch{}}
   finally{busy=false;}
  }
  setInterval(tick,5000);tick();

@@ -20,7 +20,7 @@ try{
   if(!task)throw Error('UNKNOWN_PUBLICATION_TASK');
   if(r.action==='submitting'){q.submitting(task.signal_id);result={accepted:true};}
   else if(r.action==='receipt')result={url:q.finish(task,receiptUrl(r.evidence,task))};
-  else if(r.action==='failed'){q.fail(task.signal_id,'EXTENSION_PUBLISHING_FAILED');result={needs_review:true};}
+  else if(r.action==='failed'){const detail=typeof r.error==='string'&&r.error?('EXTENSION_PUBLISHING_FAILED:'+r.error.slice(0,80)):'EXTENSION_PUBLISHING_FAILED';q.fail(task.signal_id,detail);result={needs_review:true};}
   else throw Error('UNKNOWN_QUEUE_ACTION');
  }
  console.log(JSON.stringify(result));
