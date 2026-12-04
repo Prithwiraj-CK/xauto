@@ -54,7 +54,7 @@ test('Account label recognizes only the same signed-in profile; old and wrong id
   ['Account','/profile/Sinclair6969',false,null],
   ['Some other link','/profile/Sinclair6969',true,null]]){
   const header={getClientRects:()=>visible?[{}]:[],getAttribute:key=>key==='href'?href:key==='aria-label'?label:null};
-  const sandbox={chrome:{},document:{images:[],querySelector:()=>null,querySelectorAll:()=>[header]},location:{pathname:'/profile/Sinclair6969'},setTimeout};
+  const sandbox={chrome:{},document:{images:[],querySelector:()=>null,querySelectorAll:q=>q==='a[href]'?[header]:[]},location:{pathname:'/profile/Sinclair6969'},setTimeout};
   vm.createContext(sandbox);vm.runInContext(code,sandbox);assert.equal(sandbox.readIdentity().account,expected);
  }
 });
@@ -65,7 +65,7 @@ test('new Pump layout requires wallet ownership controls or the signed-in Accoun
   const visible={getClientRects:()=>[{}]},link={...visible,textContent:menuName,getAttribute:k=>k==='href'?menuHref:null};
   const menu=menuHref?{querySelectorAll:()=>[link]}:null;
   const document={images:ownWallet?[{...visible,alt:wallet+"'s profile picture"}]:[],querySelector:()=>menu,
-   querySelectorAll:q=>q==='a[href]'?[]:edit?[{...visible,textContent:'Edit profile'}]:[]};
+   querySelectorAll:q=>q==='button,[role="menuitem"],[role="button"],a'&&edit?[{...visible,textContent:'Edit profile'}]:[]};
   const sandbox={chrome:{},document,location:{pathname:'/profile/Sinclair6969'},setTimeout};
   vm.createContext(sandbox);vm.runInContext(code,sandbox);return sandbox.readIdentity();
  }
@@ -93,4 +93,48 @@ test('coin page recognizes signed-in topbar avatar after hydration and rejects o
  const sandbox2={chrome:{},document:wrongDoc,location:{pathname:'/coin/FfpFYBVWHHHmAvh67A1xrQxZNGvURSvMzUjyFNPfLoat'},setTimeout};
  vm.createContext(sandbox2);vm.runInContext(code,sandbox2);
  assert.equal((await sandbox2.check(false)).account,null);
+});
+
+function portfolioFixture({href='/profile/Sinclair6969',label='Portfolio$0.00',linkVisible=true,badgeVisible=true,badgeLabel='Connected with Pump wallet · Google',controlVisible=true}={}){
+ const shown={getClientRects:()=>[{}]};
+ const link={textContent:label,getClientRects:()=>linkVisible?[{}]:[],getAttribute:k=>k==='href'?href:null};
+ const badge={getClientRects:()=>badgeVisible?[{}]:[],getAttribute:k=>k==='aria-label'?badgeLabel:null};
+ const control={getClientRects:()=>controlVisible?[{}]:[],querySelector:()=>badge,click:()=>{throw Error('ACCOUNT_MENU_MUST_NOT_BE_NEEDED');}};
+ return {images:[],querySelector:()=>null,querySelectorAll:q=>{
+  if(q==='a[href]')return [link];
+  if(q==='header a[data-testid="topbar-wallet-positions-link"],nav a[data-testid="topbar-wallet-positions-link"]')return [link];
+  if(q==='button[aria-label="Account"],[role="button"][aria-label="Account"]')return [control];
+  return [];
+ }};
+}
+function connectorSandbox(document,extra={}){
+ const code=readFileSync(new URL('content.js',dir),'utf8').replace('setInterval(tick,5000);tick();','globalThis.readIdentity=identity;globalThis.runWork=work;');
+ const sandbox={chrome:{},document,location:{pathname:'/coin/HUNVfzysgYuRPj6AGvt71qMqsXcTjXX6QR5YR2qQpump'},setTimeout,...extra};
+ vm.createContext(sandbox);vm.runInContext(code,sandbox);return sandbox;
+}
+test('real coin-page Portfolio evidence verifies the signed-in user without opening Account',()=>{
+ const sandbox=connectorSandbox(portfolioFixture());
+ assert.equal(sandbox.readIdentity().account,'Sinclair6969');
+ assert.equal(sandbox.readIdentity().wallet,null); // Do not invent wallet proof from a profile name.
+});
+test('Portfolio identity rejects another user, hidden UI, missing connection and misleading labels',()=>{
+ for(const config of [{href:'/profile/another-user'},{linkVisible:false},{badgeVisible:false},{controlVisible:false},{badgeLabel:'Sign in'},{label:'Sinclair6969'}]){
+  assert.equal(connectorSandbox(portfolioFixture(config)).readIdentity().account,null,JSON.stringify(config));
+ }
+});
+test('coin-page task with the live Portfolio layout reaches preparation without account-menu clicks',async()=>{
+ const document=portfolioFixture(),oldQuery=document.querySelectorAll;let filled='',prepared=false;
+ class Area{dispatchEvent(){}}
+ Object.defineProperty(Area.prototype,'value',{set(v){filled=v;}});
+ const field=new Area(),visible={getClientRects:()=>[{}]};
+ const submit={...visible,textContent:'Call $HUN',disabled:false};
+ const dialog={...visible,textContent:'Add your callout',querySelector:()=>field,querySelectorAll:q=>q==='a[href]'?[]:[submit]};
+ const trigger={...visible,click:()=>{}};
+ document.querySelector=q=>q.startsWith('a[href="https://solscan.io/')?{}:q==='[data-testid="create-callout-upsell-trigger"]'?trigger:null;
+ document.querySelectorAll=q=>q==='[role="dialog"]'?[dialog]:oldQuery(q);
+ const sandbox=connectorSandbox(document,{HTMLTextAreaElement:Area,Event:class{},chrome:{runtime:{sendMessage:async m=>{
+  if(m.type==='submitting'){prepared=true;return {error:'TEST_STOP_BEFORE_POST'};}return {};
+ }}}});
+ await assert.rejects(sandbox.runWork({phase:'prepare',mint:'HUNVfzysgYuRPj6AGvt71qMqsXcTjXX6QR5YR2qQpump',signal_id:'fixture',draft:'A grounded coin-focused fixture thesis.'}),/TEST_STOP_BEFORE_POST/);
+ assert.equal(prepared,true);assert.equal(filled,'A grounded coin-focused fixture thesis.');
 });

@@ -8,17 +8,27 @@ if(!globalThis.sinclairPumpConnector){
  const buttons=(root,label)=>[...root.querySelectorAll('button,[role="menuitem"],[role="button"],a')].filter(e=>visible(e)&&(typeof label==='string'?normalized(e.textContent)===label:label.test(normalized(e.textContent))));
  const wait=async fn=>{for(let n=0;n<80;n++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,250));}throw Error('PUMP_UI_TIMEOUT');};
  const topbarAvatar=()=>[...document.querySelectorAll('header button img,nav button img')].some(i=>visible(i)&&i.alt===ACCOUNT)&&!buttons(document,/^(Sign|Log) in$/i).length;
+ const portfolioIdentity=()=>{
+  // Current Pump coin pages have blank avatar alt text and no View-profile
+  // label. The signed-in topbar links Portfolio to the active user's profile.
+  // Do not infer ownership from an arbitrary profile link in a callout/feed.
+  const portfolio=[...document.querySelectorAll('header a[data-testid="topbar-wallet-positions-link"],nav a[data-testid="topbar-wallet-positions-link"]')]
+   .find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&/^Portfolio(?:\$|\s|$)/.test(normalized(a.textContent)));
+  const control=[...document.querySelectorAll('button[aria-label="Account"],[role="button"][aria-label="Account"]')].find(visible);
+  const badge=control?.querySelector?.('[data-testid="connection-method-badge"]');
+  return !!(portfolio&&visible(badge)&&/^Connected with /.test(badge.getAttribute('aria-label')||''));
+ };
  const identity=()=>{
   const header=[...document.querySelectorAll('a[href]')].find(a=>visible(a)&&(['View profile','Account'].includes(a.getAttribute('aria-label'))||a.getAttribute('title')==='View profile'));
   const ownWallet=location.pathname==='/profile/'+ACCOUNT&&[...document.images].some(i=>visible(i)&&i.alt===WALLET+"'s profile picture");
   const ownerControls=ownWallet&&buttons(document,'Edit profile').length===1;
   const menus=[document.querySelector('[role="dialog"][aria-label="Account"]'),...document.querySelectorAll('[role="dialog"],[role="menu"],[data-radix-popper-content-wrapper]')].filter(Boolean);
   const menuProfile=menus.flatMap(m=>[...(m.querySelectorAll?.('a[href]')||[])]).find(a=>visible(a)&&a.getAttribute('href')==='/profile/'+ACCOUNT&&new RegExp('^@?'+ACCOUNT+'(?:$|\\s|6RP9[.…])').test(normalized(a.textContent)));
-  return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT||ownerControls||menuProfile||topbarAvatar()?ACCOUNT:null,
+  return {account:header?.getAttribute('href')==='/profile/'+ACCOUNT||ownerControls||menuProfile||topbarAvatar()||portfolioIdentity()?ACCOUNT:null,
    wallet:ownWallet?WALLET:null};
  };
  async function checkedIdentity(waitHydration=false){
-  const rounds=waitHydration?32:1;
+  const rounds=waitHydration?80:1;
   for(let r=0;r<rounds;r++){
    let current=identity();if(current.account)return current;
    const account=document.querySelector('[role="button"][aria-label="Account"],button[aria-label="Account"]')
@@ -55,7 +65,7 @@ if(!globalThis.sinclairPumpConnector){
   try{
   await wait(()=>document.querySelector('a[href="https://solscan.io/account/'+task.mint+'"]'));
   step='identity';
-  if((await checkedIdentity(true)).account!==ACCOUNT)throw Error('WRONG_PUMP_ACCOUNT');
+  if((await checkedIdentity(true)).account!==ACCOUNT)throw Error('PUMP_ACCOUNT_NOT_VERIFIED');
   step='trigger';
   const qv=s=>{const e=document.querySelector(s);return visible(e)?e:null;};
   const trigger=await wait(()=>{

@@ -251,3 +251,12 @@ wallet holdings first; after a restart, only the owner may click Start again.
 Never activate the worker from a deployment script. Validate a new publication
 through its own Pump callout URL, rather than treating a source alert or passing
 fixture as evidence of live publication.
+
+
+Connector 0.1.8 additionally verifies the signed-in topbar Portfolio link plus
+its visible connected-account badge on coin pages. The profile link must point
+exactly to Sinclair6969; feed links, hidden controls, and signed-out controls
+cannot satisfy it. This removes reliance on opening the Account menu, which
+0.1.7 still needed when avatar labels were blank. The live coin-page layout is
+covered by a regression fixture that fails on 0.1.7. A preparation test stops
+before posting; it does not establish a successful live publication.
