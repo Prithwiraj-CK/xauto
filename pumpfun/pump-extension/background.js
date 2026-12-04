@@ -1,4 +1,26 @@
 const BASE='http://127.0.0.1:8792';let csrf;
+const ACCOUNT='Sinclair6969',WALLET='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
+let bindingWork=Promise.resolve();
+function connectedSender(message,sender){
+ // Serialize rebinding so two replacement tabs cannot both claim a task.
+ const check=bindingWork.then(async()=>{
+  if(sender.id!==chrome.runtime.id||!Number.isInteger(sender.tab?.id)||!sender.tab.url?.startsWith('https://pump.fun/'))throw Error('UNCONNECTED_TAB');
+  const {connectedTab,pendingTask}=await chrome.storage.local.get(['connectedTab','pendingTask']);
+  if(sender.tab.id===connectedTab)return;
+  // First-ever connection still requires the owner's Connect button. Recovery
+  // requires the complete wallet proof from our own signed-in profile page.
+  if(!Number.isInteger(connectedTab)||message.type!=='tick'||pendingTask||
+     new URL(sender.tab.url).pathname!=='/profile/'+ACCOUNT||
+     message.identity?.account!==ACCOUNT||message.identity?.wallet!==WALLET)throw Error('UNCONNECTED_TAB');
+  let priorExists=true;
+  try{await chrome.tabs.get(connectedTab);}catch{priorExists=false;}
+  if(priorExists)throw Error('UNCONNECTED_TAB');
+  const latest=await chrome.storage.local.get(['connectedTab','pendingTask']);
+  if(latest.connectedTab!==connectedTab||latest.pendingTask)throw Error('UNCONNECTED_TAB');
+  await chrome.storage.local.set({connectedTab:sender.tab.id,lastConnectionRecovery:{at:Date.now(),reason:'closed_tab_replaced'}});
+ });
+ bindingWork=check.catch(()=>{});return check;
+}
 async function api(path,body){
  if(!csrf){const r=await fetch(BASE+'/extension/bootstrap',{headers:{'X-Extension-ID':chrome.runtime.id},credentials:'omit'});if(!r.ok)throw Error('LOCAL_SETUP_UNAVAILABLE');csrf=(await r.json()).csrf;}
  const r=await fetch(BASE+path,{method:'POST',headers:{'Content-Type':'application/json','X-Extension-ID':chrome.runtime.id,'X-Setup-CSRF':csrf},body:JSON.stringify(body),credentials:'omit'});
@@ -13,8 +35,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    await chrome.tabs.reload(tab.id);
    return {ok:true};
   }
-  const {connectedTab}=await chrome.storage.local.get('connectedTab');
-  if(sender.id!==chrome.runtime.id||sender.tab?.id!==connectedTab||!sender.tab?.url?.startsWith('https://pump.fun/'))throw Error('UNCONNECTED_TAB');
+  await connectedSender(message,sender);
   if(message.type==='tick'){
    const r=await api('/extension/tick',{identity:message.identity,connector_version:chrome.runtime.getManifest().version});
    if(r.task)await chrome.storage.local.set({pendingTask:r.task});

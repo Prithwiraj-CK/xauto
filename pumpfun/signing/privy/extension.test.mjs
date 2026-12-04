@@ -10,7 +10,7 @@ test('connector has no Google, cookies, debugger or all-sites permission',()=>{
 test('messages from an unconnected tab cannot invoke the local broker',async()=>{
  let listener,calls=0;
  const chrome={runtime:{id:'fixture',onMessage:{addListener:f=>listener=f}},storage:{local:{get:async()=>({connectedTab:1})}}};
- vm.runInNewContext(readFileSync(new URL('background.js',dir),'utf8'),{chrome,fetch:async()=>{calls++;throw Error('UNEXPECTED_NETWORK');}});
+ vm.runInNewContext(readFileSync(new URL('background.js',dir),'utf8'),{chrome,URL,fetch:async()=>{calls++;throw Error('UNEXPECTED_NETWORK');}});
  const reply=await new Promise(resolve=>listener({type:'tick',identity:{account:'Sinclair6969'}},{id:'fixture',tab:{id:2,url:'https://pump.fun/profile/Sinclair6969'}},resolve));
  assert.equal(reply.error,'UNCONNECTED_TAB');assert.equal(calls,0);
 });
@@ -137,4 +137,47 @@ test('coin-page task with the live Portfolio layout reaches preparation without 
  }}}});
  await assert.rejects(sandbox.runWork({phase:'prepare',mint:'HUNVfzysgYuRPj6AGvt71qMqsXcTjXX6QR5YR2qQpump',signal_id:'fixture',draft:'A grounded coin-focused fixture thesis.'}),/TEST_STOP_BEFORE_POST/);
  assert.equal(prepared,true);assert.equal(filled,'A grounded coin-focused fixture thesis.');
+});
+
+function bindingFixture({connectedTab=1,pendingTask,liveTabs=[]}={}){
+ let listener;const state={connectedTab,pendingTask},calls=[];
+ const chrome={runtime:{id:'fixture',getManifest:()=>({version:'0.1.9'}),onMessage:{addListener:f=>listener=f}},
+  storage:{local:{get:async()=>({...state}),set:async v=>Object.assign(state,v)}},
+  tabs:{get:async id=>{if(liveTabs.includes(id))return {id};throw Error('No tab with id');}}};
+ const fetch=async (url,options)=>{calls.push({url,body:options?.body});return {ok:true,json:async()=>url.endsWith('/extension/bootstrap')?{csrf:'fixture-nonce'}:{task:null}};};
+ vm.runInNewContext(readFileSync(new URL('background.js',dir),'utf8'),{chrome,fetch,URL,Date});
+ return {state,calls,send:(id,identity,overrides={})=>new Promise(resolve=>listener({type:'tick',identity,...overrides.message},{id:'fixture',tab:{id,url:'https://pump.fun/profile/Sinclair6969?tab=closed'},...overrides.sender},resolve))};
+}
+const ownProfileIdentity={account:'Sinclair6969',wallet:'6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL'};
+test('closed connected tab recovers on a replacement with exact profile and wallet proof',async()=>{
+ const f=bindingFixture();const r=await f.send(2,ownProfileIdentity);
+ assert.equal(r.error,undefined);assert.equal(f.state.connectedTab,2);
+ assert.equal(f.state.lastConnectionRecovery.reason,'closed_tab_replaced');
+ assert.equal(f.calls.filter(x=>x.url.endsWith('/extension/tick')).length,1);
+});
+test('automatic reconnect cannot take over a live tab, start a first connection or resume a pending post',async()=>{
+ for(const options of [{liveTabs:[1]},{connectedTab:null},{pendingTask:{signal_id:'pending',phase:'submitting'}},{pendingTask:{signal_id:'pending',phase:'prepare'}}]){
+  const f=bindingFixture(options),prior=f.state.connectedTab;const r=await f.send(2,ownProfileIdentity);
+  assert.equal(r.error,'UNCONNECTED_TAB');assert.equal(f.state.connectedTab,prior);assert.equal(f.calls.length,0);
+ }
+});
+test('replacement tab recovery rejects wrong accounts, wrong wallets, coin pages and other origins',async()=>{
+ for(const [identity,overrides] of [
+  [{...ownProfileIdentity,account:'another-user'},{}],
+  [{...ownProfileIdentity,wallet:null},{}],
+  [{...ownProfileIdentity,wallet:'another-wallet'},{}],
+  [ownProfileIdentity,{sender:{tab:{id:2,url:'https://pump.fun/coin/somecoin'}}}],
+  [ownProfileIdentity,{sender:{tab:{id:2,url:'https://evil.example/profile/Sinclair6969'}}}],
+  [ownProfileIdentity,{sender:{id:'another-extension',tab:{id:2,url:'https://pump.fun/profile/Sinclair6969'}}}],
+  [ownProfileIdentity,{message:{type:'submitting',signal_id:'pending'}}]
+ ]){
+  const f=bindingFixture();assert.equal((await f.send(2,identity,overrides)).error,'UNCONNECTED_TAB');
+  assert.equal(f.state.connectedTab,1);assert.equal(f.calls.length,0);
+ }
+});
+test('concurrent replacement tabs cannot both become the connected publisher',async()=>{
+ const f=bindingFixture({liveTabs:[2,3]});
+ const results=await Promise.all([f.send(2,ownProfileIdentity),f.send(3,ownProfileIdentity)]);
+ assert.equal(results.filter(x=>!x.error).length,1);assert.equal(f.state.connectedTab,2);
+ assert.equal(f.calls.filter(x=>x.url.endsWith('/extension/tick')).length,1);
 });

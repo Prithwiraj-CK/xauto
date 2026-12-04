@@ -42,7 +42,7 @@ if(!globalThis.sinclairPumpConnector){
   }
   return identity();
  }
- let busy=false;
+ let busy=false,lastConnectionError=null;
  async function work(task){
   if(task.phase==='submitting')throw Error('INTERRUPTED_SUBMISSION_REQUIRES_REVIEW');
   const coin='/coin/'+task.mint;
@@ -124,7 +124,13 @@ if(!globalThis.sinclairPumpConnector){
    const r=await message({type:'tick',identity:await checkedIdentity()});task=r.pendingTask;
    if(r.require_profile&&!task&&location.pathname!=='/profile/'+ACCOUNT)location.assign('https://pump.fun/profile/'+ACCOUNT);
    if(task)await work(task);
-  }catch(err){if(task)try{await message({type:'failed',signal_id:task.signal_id,error:String(err?.message||'').slice(0,120)});}catch{}}
+   if(lastConnectionError){console.info('Sinclair connector recovered.');lastConnectionError=null;}
+  }catch(err){
+   const detail=String(err?.message||'');
+   const safe=/^[A-Za-z_]+(?::[A-Za-z_]+){0,2}$/.test(detail)&&detail.length<=160?detail:'CONNECTOR_UNAVAILABLE';
+   if(lastConnectionError!==safe){console.warn('Sinclair connector paused: '+safe);lastConnectionError=safe;}
+   if(task)try{await message({type:'failed',signal_id:task.signal_id,error:detail.slice(0,120)});}catch{}
+  }
   finally{busy=false;}
  }
  setInterval(tick,5000);tick();

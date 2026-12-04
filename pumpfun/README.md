@@ -260,3 +260,13 @@ cannot satisfy it. This removes reliance on opening the Account menu, which
 0.1.7 still needed when avatar labels were blank. The live coin-page layout is
 covered by a regression fixture that fails on 0.1.7. A preparation test stops
 before posting; it does not establish a successful live publication.
+
+
+Connector 0.1.9 recovers a closed connected tab only when a replacement tab is
+on Sinclair6969's own profile and supplies the exact expected wallet proof.
+It requires a previous owner-selected tab, verifies that tab no longer exists,
+and refuses recovery while any publication task is pending. Concurrent recovery
+checks are serialized. A live connected tab cannot be displaced by another tab.
+This addresses lost bindings after closing/reopening a Pump tab; it does not
+remove the requirement that Chrome and the signed-in Pump page are running.
+Connection errors are logged once per distinct code rather than silently lost.
