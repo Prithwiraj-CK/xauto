@@ -271,6 +271,15 @@ This addresses lost bindings after closing/reopening a Pump tab; it does not
 remove the requirement that Chrome and the signed-in Pump page are running.
 Connection errors are logged once per distinct code rather than silently lost.
 
+Connector 0.1.10 bounds local bootstrap requests to 5 seconds and other broker
+requests (including JSON body reads) to 40 seconds. Broker subprocesses already
+have a 30-second deadline. A hung fetch previously left the content script busy
+forever; timeout now releases that request so a later tick can run. It does not
+erase pending publication state, retry a submit, or treat timeout as success.
+The same stalled-header/body fixture fails on 0.1.9 and recovers on 0.1.10.
+This is not evidence that every live outage came from a stalled fetch. Browser
+loading, signed-in identity, network and host uptime remain dependencies.
+
 Public callout evidence (5 December): the writer leads with a specific meme or
 fetched post, then current market cap when available. It appends the exact original
 X post URL outside the LLM response and selects that post's original media even if

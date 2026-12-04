@@ -10,7 +10,7 @@ test('connector has no Google, cookies, debugger or all-sites permission',()=>{
 test('messages from an unconnected tab cannot invoke the local broker',async()=>{
  let listener,calls=0;
  const chrome={runtime:{id:'fixture',onMessage:{addListener:f=>listener=f}},storage:{local:{get:async()=>({connectedTab:1})}}};
- vm.runInNewContext(readFileSync(new URL('background.js',dir),'utf8'),{chrome,URL,fetch:async()=>{calls++;throw Error('UNEXPECTED_NETWORK');}});
+ vm.runInNewContext(readFileSync(new URL('background.js',dir),'utf8'),{chrome,URL,AbortController,setTimeout,clearTimeout,fetch:async()=>{calls++;throw Error('UNEXPECTED_NETWORK');}});
  const reply=await new Promise(resolve=>listener({type:'tick',identity:{account:'Sinclair6969'}},{id:'fixture',tab:{id:2,url:'https://pump.fun/profile/Sinclair6969'}},resolve));
  assert.equal(reply.error,'UNCONNECTED_TAB');assert.equal(calls,0);
 });
@@ -145,7 +145,7 @@ function bindingFixture({connectedTab=1,pendingTask,liveTabs=[]}={}){
   storage:{local:{get:async()=>({...state}),set:async v=>Object.assign(state,v)}},
   tabs:{get:async id=>{if(liveTabs.includes(id))return {id};throw Error('No tab with id');}}};
  const fetch=async (url,options)=>{calls.push({url,body:options?.body});return {ok:true,json:async()=>url.endsWith('/extension/bootstrap')?{csrf:'fixture-nonce'}:{task:null}};};
- vm.runInNewContext(readFileSync(new URL('background.js',dir),'utf8'),{chrome,fetch,URL,Date});
+ vm.runInNewContext(readFileSync(new URL('background.js',dir),'utf8'),{chrome,fetch,URL,Date,AbortController,setTimeout,clearTimeout});
  return {state,calls,send:(id,identity,overrides={})=>new Promise(resolve=>listener({type:'tick',identity,...overrides.message},{id:'fixture',tab:{id,url:'https://pump.fun/profile/Sinclair6969?tab=closed'},...overrides.sender},resolve))};
 }
 const ownProfileIdentity={account:'Sinclair6969',wallet:'6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL'};
@@ -205,4 +205,33 @@ test('original post media is placed in the composer before submission preparatio
  assert.deepEqual(calls,['fetch_image','change','submitting']);
  assert.equal(fileInput.files.length,1);assert.equal(fileInput.files[0].type,'image/png');
  assert.equal(new TextDecoder().decode(fileInput.files[0].parts[0]),'authentic-fixture-bytes');
+});
+
+test('a stalled broker header or JSON body times out and the next request recovers',async()=>{
+ for(const stalled of ['bootstrap','headers','body']){
+  const timers=new Map();let next=1,healthy=false,aborted=false;
+  const setTimeout=(f,ms)=>{const id=next++;timers.set(id,{f,ms});return id;};
+  const clearTimeout=id=>timers.delete(id);
+  const storage={pendingTask:{signal_id:'already-submitted',phase:'submitting'}};
+  const fetch=async(url,options)=>{
+   options.signal?.addEventListener('abort',()=>{aborted=true;});
+   if(!healthy&&((stalled==='bootstrap'&&url.endsWith('/bootstrap'))||
+       (stalled==='headers'&&!url.endsWith('/bootstrap'))))return new Promise(()=>{});
+   return {ok:true,json:()=>!healthy&&stalled==='body'&&!url.endsWith('/bootstrap')?
+     new Promise(()=>{}):Promise.resolve(url.endsWith('/bootstrap')?{csrf:'fixture-nonce'}:{task:null})};
+  };
+  const sandbox={chrome:{runtime:{id:'fixture',onMessage:{addListener(){}}},storage:{local:{get:async()=>storage}}},
+   URL,AbortController,fetch,setTimeout,clearTimeout};
+  vm.createContext(sandbox);vm.runInContext(readFileSync(new URL('background.js',dir),'utf8')+'\nglobalThis.callApi=api;',sandbox);
+  const first=sandbox.callApi('/extension/tick',{});
+  // Drain promise continuations so both bootstrap and request can start.
+  for(let n=0;n<12;n++)await Promise.resolve();
+  const pending=[...timers.values()];assert.equal(pending.length,1);
+  assert.equal(pending[0].ms,stalled==='bootstrap'?5000:40000);
+  pending[0].f();await assert.rejects(first,/LOCAL_SETUP_TIMEOUT/);
+  assert.equal(aborted,true);assert.equal(timers.size,0);
+  assert.equal(storage.pendingTask.phase,'submitting'); // Never erase or replay a post.
+  healthy=true;assert.equal((await sandbox.callApi('/extension/tick',{})).task,null);
+  assert.equal(timers.size,0);
+ }
 });

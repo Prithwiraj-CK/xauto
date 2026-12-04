@@ -21,10 +21,26 @@ function connectedSender(message,sender){
  });
  bindingWork=check.catch(()=>{});return check;
 }
+async function localJson(path,options,timeout,refusal){
+ const controller=new AbortController();let timer;
+ const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
+  controller.abort();reject(Error('LOCAL_SETUP_TIMEOUT'));
+ },timeout);});
+ try{
+  // Bound headers AND body decoding. An unresolved request must not leave
+  // the content script's busy flag set forever. No publication is retried here.
+  return await Promise.race([(async()=>{
+   const r=await fetch(BASE+path,{...options,signal:controller.signal,credentials:'omit'});
+   if(!r.ok)throw Error(refusal);return await r.json();
+  })(),deadline]);
+ }finally{clearTimeout(timer);}
+}
 async function api(path,body){
- if(!csrf){const r=await fetch(BASE+'/extension/bootstrap',{headers:{'X-Extension-ID':chrome.runtime.id},credentials:'omit'});if(!r.ok)throw Error('LOCAL_SETUP_UNAVAILABLE');csrf=(await r.json()).csrf;}
- const r=await fetch(BASE+path,{method:'POST',headers:{'Content-Type':'application/json','X-Extension-ID':chrome.runtime.id,'X-Setup-CSRF':csrf},body:JSON.stringify(body),credentials:'omit'});
- if(!r.ok){csrf=null;throw Error('LOCAL_SETUP_REJECTED_REQUEST');}return r.json();
+ try{
+  if(!csrf)csrf=(await localJson('/extension/bootstrap',{headers:{'X-Extension-ID':chrome.runtime.id}},5000,'LOCAL_SETUP_UNAVAILABLE')).csrf;
+  // Broker commands have a 30-second deadline; allow them to finish first.
+  return await localJson(path,{method:'POST',headers:{'Content-Type':'application/json','X-Extension-ID':chrome.runtime.id,'X-Setup-CSRF':csrf},body:JSON.stringify(body)},40000,'LOCAL_SETUP_REJECTED_REQUEST');
+ }catch(e){csrf=null;throw e;}
 }
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  (async()=>{
