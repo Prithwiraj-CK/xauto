@@ -14,7 +14,7 @@ function fixture(){
  db.exec(`CREATE TABLE live_positions(signal_id TEXT PRIMARY KEY,state TEXT,entry_signature TEXT);
  CREATE TABLE pump_publication_tasks(signal_id TEXT PRIMARY KEY,mint TEXT,draft TEXT,state TEXT,created_at REAL,published_url TEXT);`);
  db.prepare('INSERT INTO live_positions VALUES (?,?,?)').run(id,'open','3'.repeat(88));
- db.prepare('INSERT INTO pump_publication_tasks VALUES (?,?,?,?,?,NULL)').run(id,mint,task.draft,'awaiting_publisher',1);db.close();
+ db.prepare('INSERT INTO pump_publication_tasks VALUES (?,?,?,?,?,NULL)').run(id,mint,'$TEST turns the father-and-son song into a Viking meme.\n\n[Internal provenance — never publish]\nSource: https://pump.fun/profile/fixture\nCall: '+url,'awaiting_publisher',1);db.close();
  const q=new PublicationQueue(path);return {q,cleanup(){q.close();rmSync(dir,{recursive:true,force:true});}};
 }
 test('public source call must be attributed and individually identified',()=>{
@@ -166,4 +166,25 @@ test('a competing claim during enrichment has exactly one winner',()=>{
   assert.equal(winner.signal_id,id);assert.equal(loser,undefined);
   assert.equal(q.db.prepare('SELECT count(*) n FROM pump_publisher_attempts').get().n,1);
  }finally{competitor.close();cleanup();}
+});
+
+test('thin or failed rewrites are held per post, recorded, and never sent to the composer',()=>{
+ for(const rewrite of [()=>({action:'hold_copy',callout:'',copy_diagnostic:{writer_status:'CLI_TIMEOUT',writer_ms:12000,evidence_status:'POST_UNREADABLE'}}),()=>null,()=>{throw Error('COPY_REWRITE_TIMEOUT');},()=>({callout:'$FIFI: a meme position. Around $11k mc.'})]){
+  const {q,cleanup}=fixture();try{
+   assert.equal(q.claim(1,rewrite),undefined);
+   assert.equal(q.db.prepare('SELECT state FROM pump_publication_tasks').get().state,'copy_review');
+   assert.equal(q.db.prepare('SELECT count(*) AS n FROM pump_publisher_attempts').get().n,0);
+   assert.equal(q.hasUnresolved(),false);
+   assert.equal(q.db.prepare('SELECT state FROM live_positions').get().state,'open');
+   const d=q.db.prepare('SELECT * FROM pump_copy_diagnostics').get();assert.equal(d.status,'held');
+   const note=q.db.prepare('SELECT * FROM notifications').get();assert.equal(note.state,'queued');
+   assert.ok(note.body.includes('holds the public post only'));assert.equal(q.claim(),undefined);
+   assert.equal(q.db.prepare('SELECT count(*) AS n FROM notifications').get().n,1);
+   const next='22222222-2222-4222-8222-222222222222';
+   q.db.prepare('INSERT INTO live_positions VALUES (?,?,?)').run(next,'open','3'.repeat(88));
+   q.db.prepare('INSERT INTO pump_publication_tasks VALUES (?,?,?,?,?,NULL)').run(next,mint,task.draft.replaceAll(id,next),'awaiting_publisher',2);
+   const result=q.claim(2,()=>({callout:'$TEST is the father-and-son song meme, with the original clip behind the ticker.'}));
+   assert.equal(result.signal_id,next); // Unrelated publishing keeps working.
+  }finally{cleanup();}
+ }
 });

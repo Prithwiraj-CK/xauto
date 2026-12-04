@@ -5,6 +5,7 @@ export const PUMP_WALLET='6RP9c2A4Q9fW4qW37sdf4v84Qiu5V1wttWm2qHj7noHL';
 export const normalize=text=>text.replace(/\s+/g,' ').trim();
 const INTERNAL_MARKER='\n\n[Internal provenance — never publish]\n';
 const PRIVATE_LEAK=/Following |\btake \(quoted\)|Source:|highlight_callout=|pump\.fun\/(profile|callouts)\//i;
+const GENERIC_COPY=/\b(?:a (?:speculative )?meme position|small speculative position|public draft awaiting evidence|trade is recorded in the position card)\b/i;
 export function anonymousCopy(task){
  const draft=task.draft.includes(INTERNAL_MARKER)?task.draft.split(INTERNAL_MARKER)[0].trim():
   'Small speculative position. Our trade is recorded in the position card.';
@@ -46,6 +47,8 @@ export class PublicationQueue{
  constructor(path){
   this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=10000');
   this.db.exec(`CREATE TABLE IF NOT EXISTS pump_publisher_attempts(signal_id TEXT PRIMARY KEY,state TEXT NOT NULL,started_at REAL NOT NULL,updated_at REAL NOT NULL,url TEXT,error TEXT)`);
+  this.db.exec(`CREATE TABLE IF NOT EXISTS pump_copy_diagnostics(signal_id TEXT PRIMARY KEY,at REAL,status TEXT,reason TEXT,writer_status TEXT,writer_ms INTEGER,has_post INTEGER,has_media INTEGER)`);
+  if(!this.db.prepare('PRAGMA table_info(pump_copy_diagnostics)').all().some(c=>c.name==='evidence_status'))this.db.exec('ALTER TABLE pump_copy_diagnostics ADD COLUMN evidence_status TEXT');
  }
  claim(now=Date.now()/1000,rewriter=null){
   // Network enrichment must not block the trade worker's database writes.
@@ -55,20 +58,38 @@ export class PublicationQueue{
   const row=this.db.prepare(select+' ORDER BY t.created_at LIMIT 1').get();
   if(!row)return;
   validTask(row);row.draft=anonymousCopy(row);
+  let copyHold=null,diagnostic={};
   if(typeof rewriter==='function'){
    try{
     const enriched=rewriter(row);
+    diagnostic=enriched?.copy_diagnostic||{};
+    if(!enriched||enriched.action==='hold_copy'||!enriched.callout?.trim())copyHold='INSUFFICIENT_PUBLIC_CONTEXT';
     if(enriched&&typeof enriched.callout==='string'&&enriched.callout.trim()){
      const candidate=enriched.callout.trim();validTask({...row,draft:candidate},{allowPublicCopy:true});row.draft=candidate;
     }
     if(enriched&&typeof enriched.proof_image_url==='string'&&/^https:\/\/pbs\.twimg\.com\/media\//.test(enriched.proof_image_url))row.proof_image_url=enriched.proof_image_url;
-   }catch{}
+   }catch(e){copyHold=['COPY_REWRITE_TIMEOUT','COPY_REWRITE_FAILED','COPY_REWRITE_INVALID_JSON'].includes(e.message)?e.message:'COPY_REWRITE_FAILED';}
   }
+  if(GENERIC_COPY.test(row.draft))copyHold=copyHold||'GENERIC_PUBLIC_COPY';
   validTask(row,{allowPublicCopy:true});
   this.db.exec('BEGIN IMMEDIATE');
   try{
    // Recheck after network I/O. A competing claim or a sell wins atomically.
    if(!this.db.prepare(select+' AND t.signal_id=?').get(row.signal_id)){
+    this.db.exec('COMMIT');return;
+   }
+   const code=v=>typeof v==='string'&&/^[A-Z_]{1,60}$/.test(v)?v:null;
+   this.db.prepare('INSERT OR REPLACE INTO pump_copy_diagnostics VALUES (?,?,?,?,?,?,?,?,?)').run(
+    row.signal_id,Date.now()/1000,copyHold?'held':'ready',copyHold||'SPECIFIC_COPY',code(diagnostic.writer_status),
+    Number.isSafeInteger(diagnostic.writer_ms)&&diagnostic.writer_ms>=0?diagnostic.writer_ms:null,diagnostic.has_post===true?1:0,diagnostic.has_media===true?1:0,code(diagnostic.evidence_status));
+   if(copyHold){
+    // A copy review is local to this post. It must not pause unrelated entries,
+    // invent a publication attempt, or interfere with managing the position.
+    this.db.prepare("UPDATE pump_publication_tasks SET state='copy_review' WHERE signal_id=?").run(row.signal_id);
+    this.db.exec(`CREATE TABLE IF NOT EXISTS notifications(event_key TEXT PRIMARY KEY,title TEXT,body TEXT,state TEXT DEFAULT 'queued',attempts INTEGER DEFAULT 0,retry_at REAL DEFAULT 0,message_id TEXT,error TEXT)`);
+    this.db.prepare('INSERT OR IGNORE INTO notifications(event_key,title,body) VALUES (?,?,?)').run(
+     'pump-copy-review:'+row.signal_id,'Pump callout needs copy review',
+     'Mint: '+row.mint+'\nPublic post held: '+copyHold+'.\nWriter: '+(code(diagnostic.writer_status)||'UNAVAILABLE')+'.\nEvidence: '+(code(diagnostic.evidence_status)||'UNAVAILABLE')+'.\nThis holds the public post only; position management continues.');
     this.db.exec('COMMIT');return;
    }
    this.db.prepare('UPDATE pump_publication_tasks SET draft=? WHERE signal_id=?').run(row.draft,row.signal_id);

@@ -248,6 +248,48 @@ class CalloutCopy(unittest.TestCase):
         self.assertIsNone(result['proof_image_url'])
 
 
+    def test_fifi_without_readable_post_is_held_even_if_writer_invents_a_hook(self):
+        row = {'mint': 'F5Cd4wWe7PgvgQkRWcCRYPJGyQPjKPLE7xDx22YMpump',
+               'thesis': 'bought sold holding a moonbag no idea what animal this is'}
+        enriched = {'symbol': 'FIFI', 'coin_name': 'Fifi', 'market_cap_usd': 11000,
+                    'x_post': None, 'evidence_status': 'POST_UNREADABLE'}
+        def timeout(_):
+            raise cc.WriterUnavailable('CLI_TIMEOUT')
+        for runner, expected in [(timeout, 'CLI_TIMEOUT'), (lambda _: 'broken JSON', 'INVALID_JSON'),
+                (lambda _: json.dumps({'action': 'publish', 'callout':
+                   '$FIFI is the viral hippo everybody is buying right now.'}), 'REJECTED_COPY')]:
+            result = cc.generate_callout_result({'name': 'slingoor'}, row, enriched, runner=runner)
+            self.assertEqual(result['action'], 'hold_copy')
+            self.assertEqual(result['callout'], '')
+            self.assertEqual(result['copy_diagnostic']['writer_status'], 'SKIPPED_NO_CONTEXT')
+            self.assertEqual(result['copy_diagnostic']['evidence_status'], 'POST_UNREADABLE')
+            self.assertIsNone(result['proof_image_url'])
+
+    def test_generic_model_copy_uses_specific_fetched_evidence_instead(self):
+        post = {'url': 'https://x.com/artist/status/12345', 'author_name': 'Artist',
+                'text': 'A father and son singing together beside a waterfall.'}
+        result = cc.generate_callout_result({}, {'coin': {'symbol': 'Viking'}}, {'x_post': post},
+             runner=lambda _: json.dumps({'action': 'publish', 'callout': '$Viking: a meme position. Around $11k mc.'}))
+        self.assertEqual(result['action'], 'publish')
+        self.assertIn('father and son singing', result['callout'])
+        self.assertNotIn('meme position', result['callout'])
+        self.assertEqual(result['copy_diagnostic']['writer_status'], 'REJECTED_COPY')
+
+    def test_writer_timeout_keeps_evidence_and_diagnostic_without_filler(self):
+        def timeout(_):
+            raise cc.WriterUnavailable('CLI_TIMEOUT')
+        post = {'url': 'https://x.com/artist/status/12345', 'author_name': 'Artist',
+                'text': 'A father and son singing together beside a waterfall.'}
+        result = cc.generate_callout_result({}, {'coin': {'symbol': 'Viking'}}, {'x_post': post}, runner=timeout)
+        self.assertEqual(result['copy_diagnostic']['writer_status'], 'CLI_TIMEOUT')
+        self.assertIn('father and son singing', result['callout'])
+
+    def test_cli_timeout_reason_is_preserved_without_subprocess_output(self):
+        with patch.object(cc.subprocess, 'run', side_effect=cc.subprocess.TimeoutExpired('codex', 12)):
+            with self.assertRaisesRegex(cc.WriterUnavailable, 'CLI_TIMEOUT'):
+                cc._run_codex('untrusted data')
+
+
     def test_openai_and_gemini_http_runners_and_timeout_fallback(self):
         openai_resp = json.dumps({'choices': [{'message': {'content': json.dumps({
             'action': 'publish',

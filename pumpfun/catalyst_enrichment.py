@@ -271,5 +271,6 @@ def enrich_signal(mint, row=None, opener=None, timeout=DEFAULT_TIMEOUT):
         'socials': dex.get('socials') or ([{'type': 'twitter', 'url': pump['twitter']}] if pump.get('twitter') else []),
         'public_callouts': pump.get('public_callouts') or [],
         'x_post': x_post or None,
+        'evidence_status': 'POST_FETCHED' if x_post else ('POST_UNREADABLE' if status_url else 'NO_POST_LINK'),
         'proof_image_url': x_post.get('proof_image_url') if x_post else None,
     }

@@ -295,3 +295,23 @@ same two public-data snapshots. Both writer attempts use the same forced timeout
 The live Codex writer also hit its 12-second timeout during verification; no claim
 is made that the prompt alone fixes that provider latency. The evidence-preserving
 fallback is available regardless. No trading or eligibility rules change.
+
+Copy quality gate (5 December): ticker/name plus market cap, or "a meme position",
+is no longer a public call. If no readable post, useful coin description or specific
+meme context is available, the writer is skipped and that publication task enters
+`copy_review`. Its existing position is managed normally. A held copy creates no
+publication attempt and does not set the broker's global publication-blocked flag.
+It is not automatically retried or retroactively published after the position closes.
+
+`pump_copy_diagnostics` in the execution database records the sanitized writer
+outcome, elapsed milliseconds, evidence availability and hold reason. Timeouts,
+invalid JSON and rejected copy remain distinct. It stores no raw provider errors,
+prompts or credentials. Each hold queues one private notification through the
+existing Discord outbox. The queue also rejects the old generic text if rewriting
+fails, so a subprocess failure cannot silently restore filler.
+
+`examples/fifi-copy-quality-replay.json` compares the old publish decision with
+the new hold on identical frozen FIFI inputs. Real images and exact original post
+links are retained on evidence-backed fallback calls; unsupported stories and
+synthetic screenshots are never used to fill missing context. This gate does not
+change buy size, entry eligibility or exit rules. A quality hold is not a failed trade.

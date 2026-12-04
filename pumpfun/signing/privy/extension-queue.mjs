@@ -4,8 +4,9 @@ import {PublicationQueue,receiptUrl} from './publisher-core.mjs';
 function claimRewriter(root){
  return row=>{
   const out=spawnSync('/usr/bin/python3',[join(root,'callout_copy.py'),'--claim-rewrite','--root',root,'--signal-id',row.signal_id,'--mint',row.mint],{encoding:'utf8',timeout:22000});
-  if(out.status!==0||!out.stdout)return null;
-  return JSON.parse(out.stdout.trim());
+  if(out.error?.code==='ETIMEDOUT'||out.signal==='SIGTERM')throw Error('COPY_REWRITE_TIMEOUT');
+  if(out.status!==0||!out.stdout)throw Error('COPY_REWRITE_FAILED');
+  try{return JSON.parse(out.stdout.trim());}catch{throw Error('COPY_REWRITE_INVALID_JSON');}
  };
 }
 let q;
