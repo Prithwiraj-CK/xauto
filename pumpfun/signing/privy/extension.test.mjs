@@ -181,3 +181,28 @@ test('concurrent replacement tabs cannot both become the connected publisher',as
  assert.equal(results.filter(x=>!x.error).length,1);assert.equal(f.state.connectedTab,2);
  assert.equal(f.calls.filter(x=>x.url.endsWith('/extension/tick')).length,1);
 });
+
+test('original post media is placed in the composer before submission preparation',async()=>{
+ const document=portfolioFixture(),oldQuery=document.querySelectorAll,calls=[];
+ class Area{dispatchEvent(){}}
+ Object.defineProperty(Area.prototype,'value',{set(){}});
+ const field=new Area(),visible={getClientRects:()=>[{}]},fileInput={dispatchEvent:e=>calls.push(e.type)};
+ const submit={...visible,textContent:'Call $MEME',disabled:false};
+ const dialog={...visible,textContent:'Add your callout',querySelector:q=>q==='input[type="file"]'?fileInput:field,querySelectorAll:()=>[submit]};
+ document.querySelector=q=>q.startsWith('a[href="https://solscan.io/')?{}:q==='[data-testid="create-callout-upsell-trigger"]'?{...visible,click(){}}:null;
+ document.querySelectorAll=q=>q==='[role="dialog"]'?[dialog]:oldQuery(q);
+ class Transfer{constructor(){this.files=[];this.items={add:f=>this.files.push(f)};}}
+ const sandbox=connectorSandbox(document,{HTMLTextAreaElement:Area,Event:class{constructor(type){this.type=type;}},
+  DataTransfer:Transfer,File:class{constructor(parts,name,options){Object.assign(this,{parts,name,...options});}},atob,
+  chrome:{runtime:{sendMessage:async m=>{
+   calls.push(m.type);
+   if(m.type==='fetch_image')return {ok:true,base64:btoa('authentic-fixture-bytes'),type:'image/png'};
+   if(m.type==='submitting')return {error:'TEST_STOP_BEFORE_POST'};
+   return {};
+  }}}});
+ await assert.rejects(sandbox.runWork({phase:'prepare',mint:'HUNVfzysgYuRPj6AGvt71qMqsXcTjXX6QR5YR2qQpump',signal_id:'fixture',
+  draft:'The actual meme and its original public post.\n\nPost: https://x.com/artist/status/12345',proof_image_url:'https://pbs.twimg.com/media/original.png'}),/TEST_STOP_BEFORE_POST/);
+ assert.deepEqual(calls,['fetch_image','change','submitting']);
+ assert.equal(fileInput.files.length,1);assert.equal(fileInput.files[0].type,'image/png');
+ assert.equal(new TextDecoder().decode(fileInput.files[0].parts[0]),'authentic-fixture-bytes');
+});

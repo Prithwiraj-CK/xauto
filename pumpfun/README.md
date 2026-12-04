@@ -270,3 +270,19 @@ checks are serialized. A live connected tab cannot be displaced by another tab.
 This addresses lost bindings after closing/reopening a Pump tab; it does not
 remove the requirement that Chrome and the signed-in Pump page are running.
 Connection errors are logged once per distinct code rather than silently lost.
+
+Public callout evidence (5 December): the writer leads with a specific meme or
+fetched post, then current market cap when available. It appends the exact original
+X post URL outside the LLM response and selects that post's original media even if
+the writer times out or declines an image. A text-only post retains its URL; we do
+not fabricate a tweet screenshot. The extension's existing image upload path is
+best-effort; selecting a proof URL does not establish that Pump accepted the image.
+Followed callers' names (all configured watchlist names), profiles and callout
+tracking links remain private. This applies to generated copy, fallback copy and
+evidence posts. Private thesis text is unverified context, not factual news.
+
+`examples/evidence-copy-comparison.json` records old/new fallback output on the
+same two public-data snapshots. Both writer attempts use the same forced timeout.
+The live Codex writer also hit its 12-second timeout during verification; no claim
+is made that the prompt alone fixes that provider latency. The evidence-preserving
+fallback is available regardless. No trading or eligibility rules change.

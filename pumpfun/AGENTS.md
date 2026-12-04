@@ -18,3 +18,5 @@ Owner copy direction, 30 November 2026:
 - Keep source provenance in private records and Discord operational details. Public previews must exclude the internal provenance envelope.
 - Public copy should be short and coin-focused. Distinguish a narrative hypothesis from verified news or a proven project relationship.
 - Use original evidence links where available and our confirmed transaction as position proof. Never invent catalysts, endorsements, entry prices, profits or synthetic proof images.
+- Owner reiterated 5 December: never put any followed caller's name in public calls. Check every configured watchlist name in generated text, fallback text and linked evidence. Original catalyst authors may be identified when they are not followed callers.
+- Preserve fetched original tweet links and available original post media. Do not let an LLM opt-out or timeout discard authentic evidence. A real media attachment is not a fabricated tweet screenshot; missing media must not be invented.

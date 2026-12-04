@@ -170,7 +170,7 @@ class CalloutCopy(unittest.TestCase):
         self.assertIsNone(cc._build_inputs(source, row)['current_market_cap_usd'])
         result = cc.generate_callout_result(source, row, runner=lambda _: '{"action":"skip_negative"}')
         self.assertEqual(result['action'], 'publish')
-        self.assertIn('Matthew Prince parody', result['callout'])
+        self.assertIn('Matthew Prince', result['callout']); self.assertIn('parody', result['callout'])
         self.assertNotIn('13000', result['callout'])
         self.assertNotIn('volume', result['callout'])
         self.assertNotIn('jackduvalcalls', result['callout'])
@@ -183,6 +183,69 @@ class CalloutCopy(unittest.TestCase):
         self.assertIn('cat/dog crossover', result['callout'])
         self.assertNotIn('picking up', result['callout'])
         self.assertNotIn('15k', result['callout'])
+
+
+    def test_original_post_link_and_media_survive_writer_opt_out_and_timeout(self):
+        source = {'name': 'privatecaller'}
+        row = {'mint': 'mint', 'coin': {'name': 'Little Viking', 'symbol': 'Viking'}}
+        post = {'url': 'https://x.com/artist/status/123456', 'author_name': 'Artist',
+                'text': 'This AI audio of a viking kid and his father singing is beautiful.',
+                'proof_image_url': 'https://pbs.twimg.com/media/real.jpg'}
+        enriched = {'x_post': post, 'market_cap_usd': 17000}
+        for output in [None, json.dumps({'action': 'publish', 'callout':
+                '$Viking turns the father-and-son song into a Little Viking meme. Around $17k mc.',
+                'attach_proof_image': False})]:
+            result = cc.generate_callout_result(source, row, enriched, runner=lambda _: output)
+            self.assertIn('Post: ' + post['url'], result['callout'])
+            self.assertEqual(result['proof_image_url'], post['proof_image_url'])
+            self.assertTrue(result['attach_proof_image'])
+            self.assertNotIn('speculative meme position', result['callout'])
+        fallback = cc.generate_callout_result(source, row, enriched)['callout']
+        self.assertIn('singing is beautiful.', fallback)
+        self.assertNotIn('singing is”', fallback)
+
+    def test_evidence_cannot_leak_any_followed_caller_in_model_fallback_or_url(self):
+        source = {'name': 'privatecaller', 'private_caller_names': ['AnotherCaller']}
+        row = {'mint': 'mint', 'coin': {'name': 'AnotherCaller', 'symbol': 'MEME'}}
+        for who in ['privatecaller', 'AnotherCaller']:
+            for url in [f'https://x.com/{who}/status/12345', 'https://x.com/artist/status/12345']:
+                enriched = {'x_post': {'url': url, 'author_name': who, 'text': who + ' made this meme',
+                            'proof_image_url': 'https://pbs.twimg.com/media/real.jpg'}}
+                for output in [None, json.dumps({'action': 'publish', 'callout':
+                        who + ' is buying this coin. Following the same play.'})]:
+                    result = cc.generate_callout_result(source, row, enriched, runner=lambda _: output)
+                    self.assertNotIn(who.lower(), result['callout'].lower())
+                    self.assertNotIn('AnotherCaller', result['callout'])
+                    self.assertNotIn('https://', result['callout'])
+                    self.assertIsNone(result['proof_image_url'])
+
+    def test_writer_cannot_supply_a_fake_receipt_or_unrelated_media(self):
+        result = cc.generate_callout_result({'name': 'caller'}, {'coin': {'symbol': 'MEME'}},
+            {'proof_image_url': 'https://pbs.twimg.com/media/unrelated.jpg'}, runner=lambda _:
+            json.dumps({'action': 'publish', 'callout': 'Buy the coin https://x.com/fake/status/12345',
+                        'attach_proof_image': True}))
+        self.assertNotIn('https://', result['callout'])
+        self.assertIsNone(result['proof_image_url'])
+        self.assertTrue(cc._post_excerpt('a long post ' * 60).endswith('…'))
+
+    def test_explicit_catalyst_link_precedes_metadata_and_oembed_uses_post_only(self):
+        row = {'thesis': 'the joke https://x.com/artist/status/12345',
+               'coin': {'twitter': 'https://x.com/old/status/99999'}}
+        response = {'author_name': 'Artist', 'html':
+                    '<blockquote><p>Actual &amp; complete post.</p>&mdash; Artist (artist) date</blockquote>'}
+        def opener(req, timeout=4):
+            if 'cdn.syndication' in req.full_url:
+                raise TimeoutError()
+            if 'publish.twitter.com' in req.full_url:
+                self.assertIn('12345', req.full_url)
+                return io.BytesIO(json.dumps(response).encode())
+            if 'api.dexscreener.com' in req.full_url:
+                return io.BytesIO(b'[]')
+            return io.BytesIO(b'')
+        result = ce.enrich_signal('mint', row=row, opener=opener)
+        self.assertEqual(result['x_post']['url'], 'https://x.com/artist/status/12345')
+        self.assertEqual(result['x_post']['text'], 'Actual & complete post.')
+        self.assertIsNone(result['proof_image_url'])
 
 
     def test_openai_and_gemini_http_runners_and_timeout_fallback(self):

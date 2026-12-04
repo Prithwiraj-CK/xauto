@@ -1,4 +1,5 @@
 """Fast, bounded coin & catalyst enrichment for Pump.fun callouts (4s timeout)."""
+import html
 import json
 import re
 import urllib.error
@@ -180,6 +181,10 @@ def fetch_x_post(url, opener=None, timeout=DEFAULT_TIMEOUT):
         data = json.loads(raw.decode('utf-8', errors='ignore'))
         if isinstance(data, dict) and data.get('text'):
             user = data.get('user') or {}
+            if (user.get('screen_name') or '').lower() != handle.lower():
+                return {}
+            if data.get('id_str') and str(data['id_str']) != tweet_id:
+                return {}
             proof_img = None
             for media in (data.get('mediaDetails') or []):
                 if isinstance(media, dict):
@@ -196,7 +201,7 @@ def fetch_x_post(url, opener=None, timeout=DEFAULT_TIMEOUT):
                 'url': status_url,
                 'author_name': user.get('name'),
                 'author_handle': user.get('screen_name') or handle,
-                'text': re.sub(r'\s+', ' ', str(data.get('text') or '')).strip()[:400],
+                'text': re.sub(r'\s+', ' ', str(data.get('text') or '')).strip()[:2000],
                 'likes': data.get('favorite_count'),
                 'replies': data.get('conversation_count'),
                 'proof_image_url': proof_img,
@@ -209,13 +214,17 @@ def fetch_x_post(url, opener=None, timeout=DEFAULT_TIMEOUT):
         raw = _fetch_bytes(oembed_url, opener=opener, timeout=timeout, max_bytes=512 * 1024)
         data = json.loads(raw.decode('utf-8', errors='ignore'))
         if isinstance(data, dict) and data.get('html'):
-            plain = re.sub(r'<[^>]+>', ' ', str(data['html']))
+            # The paragraph is the post; the blockquote footer is author/date.
+            paragraph = re.search(r'<p\b[^>]*>(.*?)</p>', str(data['html']), re.S | re.I)
+            if not paragraph:
+                return {}
+            plain = html.unescape(re.sub(r'<[^>]+>', ' ', paragraph.group(1)))
             plain = re.sub(r'\s+', ' ', plain).strip()
             return {
                 'url': status_url,
                 'author_name': data.get('author_name'),
                 'author_handle': handle,
-                'text': plain[:400],
+                'text': plain[:2000],
                 'proof_image_url': None,
             }
     except Exception:
@@ -232,10 +241,12 @@ def enrich_signal(mint, row=None, opener=None, timeout=DEFAULT_TIMEOUT):
         pump, dex = pump_future.result(), dex_future.result()
 
     twitter_candidates = [
+        # The explicit catalyst in the call takes precedence over a token's
+        # generic profile or older metadata post. Never invent a search result.
+        row.get('thesis'),
         coin.get('twitter'),
         pump.get('twitter'),
         *(s.get('url') for s in (dex.get('socials') or []) if isinstance(s, dict)),
-        row.get('thesis'),
         coin.get('description'),
         pump.get('description'),
     ]
