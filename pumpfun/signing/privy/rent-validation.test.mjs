@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PublicKey,TransactionInstruction,TransactionMessage,VersionedTransaction,SystemProgram} from '@solana/web3.js';
+import {TOKEN_PROGRAM_ID,ASSOCIATED_TOKEN_PROGRAM_ID,getAssociatedTokenAddressSync,MintLayout,AccountLayout} from '@solana/spl-token';
+import {validateTransaction,WALLET,SOL,JUP} from './validate-transaction.mjs';
+const wallet=new PublicKey(WALLET),mint=new PublicKey('6aiyJ9uwGYRE3tM6rk7oeqLwpdDcdtVgU7aW2mFFpump'),usdc=new PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+const ata=m=>getAssociatedTokenAddressSync(m,wallet),input=ata(new PublicKey(SOL)),output=ata(mint),intermediate=ata(usdc),zero=PublicKey.default;
+function mintInfo(freeze=false){const data=Buffer.alloc(MintLayout.span);MintLayout.encode({mintAuthorityOption:0,mintAuthority:zero,supply:1000000000000n,decimals:6,isInitialized:true,freezeAuthorityOption:freeze?1:0,freezeAuthority:freeze?wallet:zero},data);return {owner:TOKEN_PROGRAM_ID,data,lamports:2000000,executable:false};}
+function tokenInfo(m,amount){const data=Buffer.alloc(AccountLayout.span);AccountLayout.encode({mint:m,owner:wallet,amount,delegateOption:0,delegate:zero,state:1,isNativeOption:0,isNative:0n,delegatedAmount:0n,closeAuthorityOption:0,closeAuthority:zero},data);return {owner:TOKEN_PROGRAM_ID,data,lamports:2000000,executable:false};}
+function fixture(newIntermediate=false){
+ const keys=[wallet,input,output,new PublicKey(SOL),mint,TOKEN_PROGRAM_ID,TOKEN_PROGRAM_ID,new PublicKey(JUP),new PublicKey(JUP),new PublicKey(JUP)];
+ const route=new TransactionInstruction({programId:new PublicKey(JUP),keys:keys.map(pubkey=>({pubkey,isSigner:pubkey.equals(wallet),isWritable:[wallet,input,output].some(p=>p.equals(pubkey))})),data:Buffer.from('bb64facc31c4af14003fab0100000000978414883e00000064000a000000020000001a10270001c10110270102','hex')});
+ const create=new TransactionInstruction({programId:ASSOCIATED_TOKEN_PROGRAM_ID,keys:[wallet,intermediate,wallet,usdc,SystemProgram.programId,TOKEN_PROGRAM_ID].map((pubkey,i)=>({pubkey,isSigner:i===0,isWritable:i<2})),data:Buffer.from([1])});
+ const tx=new VersionedTransaction(new TransactionMessage({payerKey:wallet,recentBlockhash:SOL,instructions:[SystemProgram.transfer({fromPubkey:wallet,toPubkey:input,lamports:28000000}),create,route]}).compileToV0Message());
+ const before=new Map([[WALLET,{owner:SystemProgram.programId,data:Buffer.alloc(0),lamports:1e9,executable:false}],[input.toBase58(),tokenInfo(new PublicKey(SOL),0n)],[output.toBase58(),tokenInfo(mint,0n)],[intermediate.toBase58(),newIntermediate?null:tokenInfo(usdc,0n)]]);
+ const after=new Map(before);after.set(WALLET,{...before.get(WALLET),lamports:1e9-28000000-5000-(newIntermediate?2000000:0)});after.set(output.toBase58(),tokenInfo(mint,268571018391n));after.set(intermediate.toBase58(),tokenInfo(usdc,0n));
+ const connection={getMultipleAccountsInfo:async addresses=>addresses.map(a=>mintInfo(a.equals(usdc))),getMultipleAccountsInfoAndContext:async addresses=>({context:{slot:1},value:addresses.map(a=>before.get(a.toBase58())??null)}),simulateTransaction:async(t,options)=>({value:{err:null,accounts:options.accounts.addresses.map(a=>{const info=after.get(a);return info?{...info,owner:info.owner.toBase58(),data:[info.data.toString('base64'),'base64']}:null})}}),getFeeForMessage:async()=>({value:5000})};
+ return {order:{transaction:Buffer.from(tx.serialize()).toString('base64'),requestId:'fixture',taker:WALLET,inputMint:SOL,outputMint:mint.toBase58(),inAmount:'28000000',outAmount:'268571018391',otherAmountThreshold:'260000000000',slippageBps:100,feeBps:10,inUsdValue:2,swapMode:'ExactIn',router:'metis'},contract:{wallet:WALLET,side:'buy',inputMint:SOL,outputMint:mint.toBase58(),amount:'28000000'},connection};
+}
+test('existing intermediate USDC ATA does not create unrecoverable new rent',async()=>{const f=fixture();const v=await validateTransaction(f.order,f.contract,{connection:f.connection});assert.equal(v.validated,true);assert.deepEqual(v.rent_recovery_accounts,[]);});
+test('new intermediate freezable ATA remains blocked',async()=>{const f=fixture(true);await assert.rejects(validateTransaction(f.order,f.contract,{connection:f.connection}),/FREEZABLE_MINT_RENT_NOT_VERIFIABLE/);});

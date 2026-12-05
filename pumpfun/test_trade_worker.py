@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from execution import Refused
 from trade_worker import Coordinator, WALLET, publisher_ready
@@ -80,6 +81,53 @@ class Pipeline(unittest.TestCase):
         with self.coordinator.budget.connect() as c:
             self.assertEqual(c.execute('SELECT state FROM live_positions').fetchone()[0],'closed')
         self.assertEqual(self.coordinator.budget.day_usage(self.now)['gross_reserved_cents'],200)
+
+    def test_sell_preflight_reopens_with_backoff_and_keeps_target(self):
+        self.confirm_buy()
+        with self.coordinator.budget.connect() as c:position=dict(c.execute('SELECT * FROM live_positions').fetchone())
+        self.reply={'phase':'blocked','error':'SIMULATION_FAILED','signed':False,'submitted':False}
+        with patch('trade_worker.JOURNAL',Path(self.temp.name)/'journal'):
+            self.coordinator.exit_at_target(position,.22,self.now+3)
+            first=self.calls[-1]['job_id']
+            with self.coordinator.budget.connect() as c:
+                self.assertEqual(c.execute('SELECT state FROM live_positions').fetchone()[0],'open')
+                self.assertEqual(c.execute("SELECT state FROM execution_jobs WHERE side='sell'").fetchone()[0],'blocked')
+            self.assertEqual(self.coordinator.exit_at_target(position,.22,self.now+4)['phase'],'sell_retry_backoff')
+            self.assertEqual(self.coordinator.exit_at_target(position,.19,self.now+100)['phase'],'holding')
+            self.coordinator.exit_at_target(position,.22,self.now+100)
+            self.assertNotEqual(self.calls[-1]['job_id'],first)
+        self.assertEqual(self.coordinator.budget.day_usage(self.now)['gross_reserved_cents'],200)
+
+    def test_signed_sell_never_reopens(self):
+        self.confirm_buy()
+        with self.coordinator.budget.connect() as c:position=dict(c.execute('SELECT * FROM live_positions').fetchone())
+        journal=Path(self.temp.name)/'journal';journal.mkdir()
+        self.reply={'phase':'blocked','error':'SIMULATION_FAILED','signed':False,'submitted':False}
+        with patch('trade_worker.JOURNAL',journal):
+            import hashlib
+            job='sell-'+hashlib.sha256(position['signal_id'].encode()).hexdigest()[:48]
+            (journal/(job+'.signed')).write_text('fixture')
+            self.coordinator.exit_at_target(position,.22,self.now+3)
+            self.coordinator.recover_pre_signing_sells(self.now+100)
+            with self.coordinator.budget.connect() as c:
+                self.assertEqual(c.execute('SELECT state FROM live_positions').fetchone()[0],'selling')
+                self.assertEqual(c.execute("SELECT state FROM execution_jobs WHERE side='sell'").fetchone()[0],'uncertain')
+
+    def test_legacy_sell_block_recovers_once_but_interruption_stays_locked(self):
+        self.confirm_buy()
+        with self.coordinator.budget.connect() as c:position=dict(c.execute('SELECT * FROM live_positions').fetchone())
+        self.reply={'phase':'uncertain','error':'BRIDGE_INTERRUPTED'}
+        self.coordinator.exit_at_target(position,.22,self.now+3)
+        with patch('trade_worker.JOURNAL',Path(self.temp.name)/'journal'):
+            self.coordinator.recover_pre_signing_sells(self.now+5)
+            with self.coordinator.budget.connect() as c:
+                self.assertEqual(c.execute('SELECT state FROM live_positions').fetchone()[0],'selling')
+                c.execute("UPDATE execution_jobs SET evidence=? WHERE side='sell'",(json.dumps({'phase':'blocked','error':'PREFLIGHT_OR_TRANSPORT_FAILED'}),))
+            self.coordinator.recover_pre_signing_sells(self.now+6)
+            self.coordinator.recover_pre_signing_sells(self.now+7)
+            with self.coordinator.budget.connect() as c:
+                self.assertEqual(c.execute('SELECT state FROM live_positions').fetchone()[0],'open')
+                self.assertEqual(c.execute("SELECT count(*) FROM execution_audit WHERE event='sell_preflight_recovered'").fetchone()[0],1)
 
     def test_interrupted_entry_does_not_retry_or_release_budget(self):
         self.reply=TimeoutError()

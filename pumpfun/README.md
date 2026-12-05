@@ -323,3 +323,25 @@ and a confirmed closed position. It never republishes the old call. Open positio
 other UI failures, and uncertain/submitting attempts retain their review gate.
 Fetched reaction-only posts such as "Big if true" no longer supply a fallback
 thesis without additional specific context.
+
+Sell recovery (5 December): a bridge rejection that explicitly says nothing was
+signed/submitted, with no journal lock, receipt or signed file, is a blocked
+attempt rather than an uncertain transaction. The position returns to the
+unchanged +10% price watcher. Retries get separate job IDs and wait 60 seconds,
+then 120, 240, etc., capped at one hour. Interrupted/signing/unknown outcomes
+remain locked and are never automatically resubmitted. Legacy recovery accepts
+only the two observed pre-signing error shapes and preserves their audit trail.
+
+Mint freeze checks still reject input/output freezable mints and any new
+freezable intermediate ATA rent. They no longer reject a swap solely because an
+already-existing intermediate ATA's mint has a freeze authority. Ownership,
+exact tracked token debit, SOL proceeds, extensions and new account rent checks
+still apply. The current HEDGE preview needs a new USDC ATA and therefore remains
+blocked by the owner's recoverable-rent requirement; do not label it fixed or
+weaken that requirement silently. NO previews can validate, but actual execution
+still requires the existing target and owner-started worker.
+
+After deploying `trade_worker.py`, the owner must Stop trading worker and then
+Start real-money trading at http://127.0.0.1:8792 to load it. Deploying a Python
+file does not hot-reload the running coordinator. Agents do not invoke the
+owner-only activation flow. This restart does not re-grant wallet permissions.

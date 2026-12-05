@@ -7,7 +7,7 @@ import {executeValidatedOrder,reconcileSignature,loadCredentialFile} from './tra
 import {validateTransaction} from './validate-transaction.mjs';
 import {assertPolicyCompatible} from './policy-compatibility.mjs';
 import {DatabaseSync} from 'node:sqlite';
-let result;
+let result,stage='request';
 try{
  const text=readFileSync(0,'utf8');if(text.length>4096)throw Error('REQUEST_TOO_LARGE');const request=JSON.parse(text);
  if(request.action==='prepare-buy'){
@@ -37,10 +37,13 @@ try{
     if(!position||position.state!=='selling'||position.mint!==request.mint||position.raw_amount!==String(request.amount))throw Error('SELL_NOT_MATCHING_TRACKED_POSITION');
    }
   }finally{database.close();}
+  stage='quote';
   const prepared=request.action==='execute-buy'?await prepareTwoDollarBuy(request.mint):await preparePositionSell(request.mint,request.amount);
   prepared.contract={...prepared.contract,sourceCreatedAt:request.source_created_at,armedAt:authorization.armed_at};
+  stage='validation_or_execution';
   result=await executeValidatedOrder({...prepared,jobId:request.job_id,journalDirectory:join(homedir(),'.config/sinclair-call-desk/execution-journal'),allowLive:true,authorization});
   if(result.phase==='submitted')result.order_economics={input_usd:prepared.order.inUsdValue,output_usd:prepared.order.outUsdValue,input_amount:prepared.order.inAmount,output_amount:prepared.order.outAmount};
  }else throw Error('UNKNOWN_ACTION');
-}catch(e){result={phase:'blocked',error:/^[A-Z_0-9]+$/.test(e.message)?e.message:'PREFLIGHT_OR_TRANSPORT_FAILED',signed:false,submitted:false};}
+}catch(e){result={phase:'blocked',error:/^[A-Z_0-9]+$/.test(e.message)?e.message:'PREFLIGHT_OR_TRANSPORT_FAILED',stage,
+ error_type:['TokenInvalidAccountError','TokenInvalidAccountSizeError','TokenAccountNotFoundError','SolanaJSONRPCError','TimeoutError','TypeError','Error'].includes(e.name)?e.name:'OtherError',signed:false,submitted:false};}
 console.log(JSON.stringify(result));

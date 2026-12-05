@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-05",
+  "cases": [
+    {"signal_id":"701ec0b7-1590-45c7-ae49-828f3c10a17f","token":"HEDGE","old_error":"UNSUPPORTED_TOKEN_EXTENSION","signature":null,"journal_files_present":false},
+    {"signal_id":"b073736a-6fe0-4507-b1f8-9a26cd4ff955","token":"NO","old_error":"PREFLIGHT_OR_TRANSPORT_FAILED","signature":null,"journal_files_present":false},
+    {"signal_id":"f7dcfe37-17e3-458b-947c-35e4a168b1fa","token":"NO","old_error":"PREFLIGHT_OR_TRANSPORT_FAILED","signature":null,"journal_files_present":false}
+  ],
+  "frozen_database_replay":{"cases_reopened":3,"remaining_uncertain_sells":0,"execution_adapter_calls":0},
+  "rent_regression":{"same_fixture_baseline":"existing USDC ATA rejected","patched":"existing USDC ATA accepted; newly funded freezable ATA still rejected"},
+  "read_only_previews":{"HEDGE":"still blocked: new USDC ATA rent","NO":"a fresh preview validated; routes vary"},
+  "limitations":["Original generic transport errors discarded their underlying exception; exact historic NO exception cannot be reconstructed.","No live sell was signed or submitted during this investigation.","Running Python worker needs owner Stop/Start to load recovery."]
+}

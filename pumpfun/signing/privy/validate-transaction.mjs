@@ -61,7 +61,7 @@ export async function validateTransaction(order,contract,{connection=new Connect
  for(const lookup of message.addressTableLookups){const {value}=await connection.getAddressLookupTable(lookup.accountKey);if(!value)throw Error('LOOKUP_TABLE_UNAVAILABLE');tables.push(value);}
  const keys=message.getAccountKeys({addressLookupTableAccounts:tables}),addresses=Array.from({length:keys.length},(_,i)=>keys.get(i).toBase58());
  const instructions=message.compiledInstructions.map(ix=>new TransactionInstruction({programId:keys.get(ix.programIdIndex),keys:Array.from(ix.accountKeyIndexes,i=>({pubkey:keys.get(i),isSigner:message.isAccountSigner(i),isWritable:message.isAccountWritable(i)})),data:Buffer.from(ix.data)}));
- const mintPrograms=new Map();
+ const mintPrograms=new Map(),freezableMints=new Set();
  for(const ix of instructions)if(ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)){const mint=ix.keys[3]?.pubkey.toBase58(),program=ix.keys[5]?.pubkey.toBase58();if(mint&&program)mintPrograms.set(mint,program);}
  for(const mint of [contract.inputMint,contract.outputMint])if(!mintPrograms.has(mint))mintPrograms.set(mint,null);
  const mintAddresses=[...mintPrograms.keys()],mintInfos=await connection.getMultipleAccountsInfo(mintAddresses.map(m=>new PublicKey(m)));
@@ -69,7 +69,11 @@ export async function validateTransaction(order,contract,{connection=new Connect
   const info=mintInfos[i],program=info?.owner.toBase58();
   if(!tokenPrograms.includes(program)||(mintPrograms.get(mintAddresses[i])&&mintPrograms.get(mintAddresses[i])!==program))throw Error('MINT_PROGRAM_MISMATCH');
   const mint=unpackMint(new PublicKey(mintAddresses[i]),info,info.owner);safeExtensions(mint.tlvData);
-  if(mint.freezeAuthority)throw Error('FREEZABLE_MINT_RENT_NOT_VERIFIABLE');mintPrograms.set(mintAddresses[i],program);
+  if(mint.freezeAuthority){
+   if([contract.inputMint,contract.outputMint].includes(mintAddresses[i]))throw Error('FREEZABLE_MINT_RENT_NOT_VERIFIABLE');
+   freezableMints.add(mintAddresses[i]);
+  }
+  mintPrograms.set(mintAddresses[i],program);
  }
  contract={...contract,tokenPrograms:Object.fromEntries(mintPrograms)};
  const checked=validateInstructions(instructions,contract,order);
@@ -89,6 +93,10 @@ export async function validateTransaction(order,contract,{connection=new Connect
   }
   if(!before.value[i]&&after[i]?.lamports>0){
    if(!checked.created.includes(writable[i])||!post?.owner.equals(owner))throw Error('UNRECOVERABLE_NEW_ACCOUNT');
+   // Freeze authority matters to recovery of newly funded rent, not to rent
+   // already paid for an existing intermediate ATA. Simulation still checks
+   // token ownership, exact input debit, SOL proceeds and all new accounts.
+   if(freezableMints.has(post.mint.toBase58()))throw Error('FREEZABLE_MINT_RENT_NOT_VERIFIABLE');
    newRentAccounts.push({address:writable[i],mint:post.mint.toBase58(),lamports:after[i].lamports,close_authority:WALLET,requires_zero_token_balance:true});
    if(![checked.input,checked.output,checked.wsol].includes(writable[i])&&post.amount!==0n)throw Error('INTERMEDIATE_TOKEN_BALANCE_REMAINS');
   }
