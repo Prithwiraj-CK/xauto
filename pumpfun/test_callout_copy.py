@@ -284,6 +284,17 @@ class CalloutCopy(unittest.TestCase):
         self.assertEqual(result['copy_diagnostic']['writer_status'], 'CLI_TIMEOUT')
         self.assertIn('father and son singing', result['callout'])
 
+    def test_short_reaction_is_not_a_coin_explanation(self):
+        post = {'url': 'https://x.com/beffjezos/status/2129010843090358287',
+                'author_name': 'Beff (e/acc)', 'text': 'Big if true'}
+        with patch.object(cc, '_default_llm_runner') as writer:
+            result = cc.generate_callout_result({}, {'coin': {'symbol': 'PNIS'}},
+                {'x_post': post, 'market_cap_usd': 426000}, use_llm=True)
+        writer.assert_not_called()
+        self.assertEqual(result['action'], 'hold_copy')
+        self.assertFalse(result['callout'])
+        self.assertTrue(result['copy_diagnostic']['has_post'])
+
     def test_cli_timeout_reason_is_preserved_without_subprocess_output(self):
         with patch.object(cc.subprocess, 'run', side_effect=cc.subprocess.TimeoutExpired('codex', 12)):
             with self.assertRaisesRegex(cc.WriterUnavailable, 'CLI_TIMEOUT'):

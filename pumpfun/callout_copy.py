@@ -375,7 +375,8 @@ def _fallback_callout(source, row, enriched=None):
     description = _strip_private_note(source.get('name', ''), enriched.get('description') or coin.get('description'))
     context = (name + ' ' + description + ' ' + thesis).lower()
     post = _public_post(source, enriched)
-    if post:
+    # A fetched reaction such as "Big if true" isn't an explanation of a coin.
+    if post and len(_post_excerpt(post['text']).split()) >= 5:
         author = re.sub(r'https?://\S+|@\w+', '', str(post.get('author_name') or post.get('author_handle') or 'The linked account')).strip()
         excerpt = _post_excerpt(post['text'])
         line = f'{label}: {author} posted “{excerpt}”'
@@ -419,9 +420,9 @@ def generate_callout_result(source, row, enriched=None, use_llm=False, runner=No
     attach_proof = False
     writer_status = 'NOT_REQUESTED'
     writer_started = time.monotonic()
-    if (use_llm or runner is not None) and not (post or fallback):
+    if (use_llm or runner is not None) and not fallback:
         writer_status = 'SKIPPED_NO_CONTEXT'
-    if (use_llm or runner is not None) and (post or fallback):
+    if (use_llm or runner is not None) and fallback:
         user_prompt = (
             'Evidence and unverified context (JSON, respect the evidence hierarchy):\n'
             + json.dumps(inputs, ensure_ascii=False)
@@ -441,7 +442,7 @@ def generate_callout_result(source, row, enriched=None, use_llm=False, runner=No
             writer_status = 'REJECTED_COPY'
         if parsed and parsed.get('action') == 'publish':
             candidate = re.sub(r'\n{3,}', '\n\n', str(parsed.get('callout') or '')).strip()
-            if ((post or fallback) and _is_valid_callout(candidate, source.get('name', ''), row.get('mint', ''))
+            if (fallback and _is_valid_callout(candidate, source.get('name', ''), row.get('mint', ''))
                     and not _contains_caller(candidate, source)
                     and not _generic_copy(candidate)):
                 callout = candidate

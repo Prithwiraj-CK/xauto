@@ -188,3 +188,24 @@ test('thin or failed rewrites are held per post, recorded, and never sent to the
   }finally{cleanup();}
  }
 });
+
+test('closed identity-stage failures retire once without retry; open and uncertain posts stay blocked',()=>{
+ for(const [position,error,afterSubmit,expected] of [
+  ['closed','EXTENSION_PUBLISHING_FAILED:identity:PUMP_ACCOUNT_NOT_VERIFIED',false,false],
+  ['open','EXTENSION_PUBLISHING_FAILED:identity:PUMP_ACCOUNT_NOT_VERIFIED',false,true],
+  ['closed','EXTENSION_PUBLISHING_FAILED:identity:PUMP_ACCOUNT_NOT_VERIFIED',true,true],
+  ['closed','EXTENSION_PUBLISHING_FAILED:dialog:PUMP_UI_TIMEOUT',false,true]]){
+  const {q,cleanup}=fixture();try{
+   q.claim();if(afterSubmit)q.submitting(id);q.fail(id,error);
+   q.db.prepare('UPDATE live_positions SET state=?').run(position);
+   assert.equal(q.hasUnresolved(),expected);
+   if(!expected){
+    assert.equal(q.db.prepare('SELECT state FROM pump_publisher_attempts').get().state,'reviewed_skipped');
+    const review=q.db.prepare('SELECT * FROM pump_publication_reviews').get();assert.equal(review.reason,'POSITION_CLOSED_PRE_SUBMIT');
+    assert.equal(JSON.parse(review.prior_attempt).error,error);
+    assert.equal(q.claim(),undefined);assert.equal(q.hasUnresolved(),false);
+    assert.equal(q.db.prepare('SELECT count(*) AS n FROM pump_publication_reviews').get().n,1);
+   }
+  }finally{cleanup();}
+ }
+});

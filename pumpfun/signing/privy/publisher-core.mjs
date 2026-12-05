@@ -99,14 +99,28 @@ export class PublicationQueue{
   }catch(e){this.db.exec('ROLLBACK');throw e;}
  }
  positionOpen(id){return this.db.prepare("SELECT 1 FROM live_positions WHERE signal_id=? AND state='open'").get(id)!==undefined;}
- hasUnresolved(){return this.db.prepare("SELECT 1 FROM pump_publisher_attempts WHERE state NOT IN ('published','reviewed_skipped') LIMIT 1").get()!==undefined;}
+ hasUnresolved(){
+  // A sold position's proven identity-stage failure can no longer be posted.
+  // Retire only this known pre-submit case, keeping the original audit record.
+  const stale=this.db.prepare(`SELECT a.signal_id FROM pump_publisher_attempts a JOIN live_positions p ON p.signal_id=a.signal_id
+   JOIN pump_publication_tasks t ON t.signal_id=a.signal_id
+   WHERE a.state='blocked' AND t.state='blocked' AND a.url IS NULL AND p.state='closed'
+   AND a.error IN ('EXTENSION_PUBLISHING_FAILED:identity:PUMP_ACCOUNT_NOT_VERIFIED','EXTENSION_PUBLISHING_FAILED:identity:WRONG_PUMP_ACCOUNT')`).all();
+  for(const row of stale){
+   try{this.reviewBlocked(row.signal_id,'POSITION_CLOSED_PRE_SUBMIT');}
+   catch(e){if(this.db.prepare('SELECT state FROM pump_publisher_attempts WHERE signal_id=?').get(row.signal_id)?.state!=='reviewed_skipped')throw e;}
+  }
+  return this.db.prepare("SELECT 1 FROM pump_publisher_attempts WHERE state NOT IN ('published','reviewed_skipped') LIMIT 1").get()!==undefined;
+ }
  reviewBlocked(id,reason){
-  if(!['GENERIC_HOLDING_NOTICE_FIXED','COIN_PAGE_TOPBAR_IDENTITY_FIXED'].includes(reason))throw Error('EXPLICIT_REVIEW_REASON_REQUIRED');
+  if(!['GENERIC_HOLDING_NOTICE_FIXED','COIN_PAGE_TOPBAR_IDENTITY_FIXED','POSITION_CLOSED_PRE_SUBMIT'].includes(reason))throw Error('EXPLICIT_REVIEW_REASON_REQUIRED');
   this.db.exec('BEGIN IMMEDIATE');
   try{
    const a=this.db.prepare('SELECT * FROM pump_publisher_attempts WHERE signal_id=?').get(id);
    const t=this.db.prepare('SELECT state FROM pump_publication_tasks WHERE signal_id=?').get(id);
    if(a?.state!=='blocked'||t?.state!=='blocked'||a.url)throw Error('ONLY_PRE_SUBMISSION_FAILURE_CAN_BE_REVIEWED');
+   if(reason==='POSITION_CLOSED_PRE_SUBMIT'&&(!this.db.prepare("SELECT 1 FROM live_positions WHERE signal_id=? AND state='closed'").get(id)||
+    !['EXTENSION_PUBLISHING_FAILED:identity:PUMP_ACCOUNT_NOT_VERIFIED','EXTENSION_PUBLISHING_FAILED:identity:WRONG_PUMP_ACCOUNT'].includes(a.error)))throw Error('CLOSED_PRE_SUBMIT_IDENTITY_FAILURE_REQUIRED');
    this.db.exec('CREATE TABLE IF NOT EXISTS pump_publication_reviews(signal_id TEXT,at REAL,reason TEXT,prior_attempt TEXT)');
    const now=Date.now()/1000;
    this.db.prepare('INSERT INTO pump_publication_reviews VALUES (?,?,?,?)').run(id,now,reason,JSON.stringify(a));

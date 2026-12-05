@@ -315,3 +315,11 @@ the new hold on identical frozen FIFI inputs. Real images and exact original pos
 links are retained on evidence-backed fallback calls; unsupported stories and
 synthetic screenshots are never used to fill missing context. This gate does not
 change buy size, entry eligibility or exit rules. A quality hold is not a failed trade.
+
+Closed identity-stage publication failures are retired with reason
+`POSITION_CLOSED_PRE_SUBMIT` and their prior attempt is preserved. This applies
+only to `blocked` attempts with no receipt URL, the exact identity-stage error,
+and a confirmed closed position. It never republishes the old call. Open positions,
+other UI failures, and uncertain/submitting attempts retain their review gate.
+Fetched reaction-only posts such as "Big if true" no longer supply a fallback
+thesis without additional specific context.
